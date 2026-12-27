@@ -85,3 +85,7 @@ Browser tests start their own production server on port 3100 after build. Run wi
 - [AI admission checklist](ai/README.md) · [proposed pilot](docs/pilot.md)
 
 Keep credentials, participant material, extracted landmarks, recordings, consent records and unapproved models out of Git. No research collection is enabled in the app.
+
+## Vercel test site
+
+Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. No Azure endpoint, private catalog, research data or UzSL weights are served. See /licenses.txt on the site for notices.

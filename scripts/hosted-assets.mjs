@@ -1,0 +1,39 @@
+// Publish an explicit list. A local checkout can contain a private dictionary,
+// recordings and research models, none of which belong on the demo site.
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+
+const out = "apps/hosted/out";
+const assets = [
+  "microphone.js",
+  "vision/gesture.task",
+  "vision/worker.js",
+  ...["internal", "module_internal", "nosimd_internal"].flatMap((type) =>
+    ["js", "wasm"].map((ext) => "vision/wasm/vision_wasm_" + type + "." + ext),
+  ),
+  "dictation/worker.js",
+  ...["uz-0.22", "ru-0.22", "en-us-0.15"].map(
+    (name) => "dictation/vosk-model-small-" + name + ".tar.gz",
+  ),
+];
+for (const file of assets) {
+  await mkdir(dirname(out + "/" + file), { recursive: true });
+  await copyFile("apps/web/public/" + file, out + "/" + file);
+}
+await copyFile("apps/web/app/icon.svg", out + "/icon.svg");
+const notices = [
+  "Google MediaPipe Tasks Vision and Gesture Recognizer float16 v1, vosk-browser by Ciaran O'Reilly and Vosk small uz-0.22, ru-0.22 and en-us-0.15 by Alpha Cephei use Apache 2.0. The Vosk archives have been repacked and the worker scripts extracted or bundled for local browser use.",
+  "https://github.com/dirixtt/imoBridge/blob/main/docs/third-party-licenses.md",
+  await readFile("docs/Apache-2.0.txt", "utf8"),
+];
+for (const file of [
+  "@fontsource-variable/manrope/LICENSE",
+  "lucide-react/LICENSE",
+  "react/LICENSE",
+  "react-dom/LICENSE",
+  "next/license.md",
+  "tailwindcss/LICENSE",
+]) {
+  notices.push(file, await readFile("node_modules/" + file, "utf8"));
+}
+await writeFile(out + "/licenses.txt", notices.join("\n\n"));

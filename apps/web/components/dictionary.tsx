@@ -18,6 +18,8 @@ import {
 import { translations, type Language, type Words } from "@/locales";
 import { insertDraft } from "@bridge/dictation/session";
 
+const externalOnly = process.env.NEXT_PUBLIC_STATIC_DEMO === "1";
+
 type Row = ReturnType<typeof indexTerms>[number];
 
 function Example({ row, t }: { row: Row; t: Words }) {
@@ -128,6 +130,7 @@ export function Dictionary({
   useEffect(() => {
     const job = new AbortController();
     dialog.current?.showModal();
+    if (externalOnly) return;
     fetch("/sharoit.json", { signal: job.signal, cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw Error();
@@ -190,9 +193,9 @@ export function Dictionary({
           <X size={21} />
         </button>
       </div>
-      {error ? (
-        <p role="alert">
-          {t.dMissing}{" "}
+      {externalOnly || error ? (
+        <p role={error ? "alert" : undefined}>
+          {externalOnly ? t.dExternal : t.dMissing}{" "}
           <a href={origin} target="_blank" rel="noreferrer noopener">
             imo-ishora.uz
           </a>

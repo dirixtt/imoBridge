@@ -17,7 +17,8 @@
     "start": "next start apps/web --hostname 127.0.0.1",
     "models": "node scripts/speech-models.mjs",
     "bench:vision": "node tests/vision-benchmark.mjs",
-    "dictionary": "node scripts/dictionary.mjs"
+    "dictionary": "node scripts/dictionary.mjs",
+    "build:hosted": "npm run assets && next build apps/hosted && node scripts/hosted-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^6.0.0",

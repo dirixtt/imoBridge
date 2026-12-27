@@ -4,5 +4,12 @@ export default [
   ...next,
   ...ts,
   { settings: { next: { rootDir: "apps/web/" } } },
-  { ignores: ["**/.next/**", "apps/web/public/**", "**/next-env.d.ts"] },
+  {
+    ignores: [
+      "**/.next/**",
+      "apps/web/public/**",
+      "apps/hosted/out/**",
+      "**/next-env.d.ts",
+    ],
+  },
 ];

@@ -57,3 +57,5 @@ next-env.d.ts
 /apps/web/public/sharoit.json*
 
 /AGENTS.md
+
+.vercel/
