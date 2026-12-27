@@ -1,0 +1,4 @@
+# Python 3.12. Install PyTorch 2.8.0 from the CPU wheel index first.
+numpy==2.3.5
+mediapipe==0.10.33
+onnx==1.20.1

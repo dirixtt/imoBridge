@@ -1,0 +1,15 @@
+# Prototype status
+
+## Available locally
+
+- Editable messages, undo, mute, output selection, test tone and playback of a local recording. Optional Azure synthesis requires server credentials and sends confirmed text to Azure.
+- On-device dictation in Uzbek, Russian and English using separately downloaded Vosk models.
+- Two-hand MediaPipe tracking and seven static poses for personal shortcuts. The user supplies the phrases and confirms insertion.
+- Optional dictionary search with a separately authorized local index. Demonstrations require an internet connection.
+- Offline CPU training and ONNX parity tools for authorized experiments. No training media, sign weights or research data are distributed.
+
+## Pending verification
+
+The camera has no validated UzSL classifier. Recognition of a signed greeting needs fluent signer review, evaluation with unseen signers and calibrated rejection of unknown movements. See the [model checklist](../ai/README.md).
+
+Physical camera and microphone checks, Windows audio routing, live Azure synthesis and remote listening in Telegram Desktop, Google Meet and Zoom Web remain pending. Follow the [call checklist](call-tests.md) for each client. Local playback cannot confirm what a remote listener hears.
