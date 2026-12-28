@@ -9,6 +9,7 @@ export type Policy = {
   fps: number;
   neutralMs: number;
   gapMs: number;
+  reviewGapMs: number;
   review: {
     minFrames: number;
     sparseSimilarity: number;
@@ -43,6 +44,34 @@ export function packHands(hands: Point[][], aspect: number) {
       row[pos + 42] = 1;
     });
   return row;
+}
+
+export type Candidate = { id: number; score: number };
+
+// Model outputs are uncalibrated. Include the background class in the
+// denominator and ranking. Never promote a preview to a text decision.
+export function rankTitles(results: Output[], policy: Policy): Candidate[] {
+  if (results.length !== 1 && results.length !== policy.stable) return [];
+  const totals = policy.labels.map(() => 0);
+  for (const { logits, similarity } of results) {
+    if (
+      logits.length !== totals.length ||
+      similarity.length !== totals.length ||
+      !logits.every(Number.isFinite) ||
+      !similarity.every(Number.isFinite)
+    )
+      return [];
+    const max = Math.max(...logits);
+    const weights = logits.map((x) => Math.exp(x - max));
+    const sum = weights.reduce((a, b) => a + b, 0);
+    weights.forEach((w, id) => {
+      totals[id] += w / sum;
+    });
+  }
+  return totals
+    .map((total, id) => ({ id, score: total / results.length }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
 }
 
 export type Decision = { word: string } | { suggestion: string } | null;
@@ -131,7 +160,19 @@ function sample(rows: Observation[], end: number) {
   return out;
 }
 
+const visible = ({ row }: Observation) => !!(row[42] || row[85]);
+function moving(rows: Observation[]) {
+  let changes = 0;
+  for (let i = 1; i < rows.length; i++) {
+    if (difference(rows[i].row, rows[i - 1].row) > 0.012 && ++changes >= 3)
+      return true;
+  }
+  return false;
+}
+
 export class IsolatedSigns {
+  private lastPreview = -Infinity;
+  private hasGap = false;
   private rows: Observation[] = [];
   private last = -Infinity;
   private next = -Infinity;
@@ -144,6 +185,8 @@ export class IsolatedSigns {
 
   reset() {
     this.rows = [];
+    this.hasGap = false;
+    this.lastPreview = -Infinity;
     this.last = this.next = this.emptySince = -Infinity;
     this.locked = false;
   }
@@ -157,7 +200,11 @@ export class IsolatedSigns {
       this.reset();
       return "ready";
     }
-    if (time <= this.last || time - this.last > this.policy.gapMs) {
+    // Slow cameras can exceed the normal gap between genuine captures.
+    // Affected movements may only be reviewed, never inserted automatically.
+    const gap = time - this.last;
+    if (this.rows.length && gap > this.policy.gapMs) this.hasGap = true;
+    if (time <= this.last || gap > this.policy.reviewGapMs) {
       // A stalled stream cannot end a sign. Ignore its remaining movement
       // until the user returns to neutral.
       const interrupted = this.rows.length > 0;
@@ -192,6 +239,10 @@ export class IsolatedSigns {
     }
     this.emptySince = -Infinity;
     if (this.locked) return null;
+    if (!this.rows.length) {
+      this.lastPreview = -Infinity;
+      this.hasGap = false;
+    }
     this.rows.push({ time, row });
     if (
       time - this.rows[0].time > 12000 ||
@@ -202,6 +253,22 @@ export class IsolatedSigns {
       return "release";
     }
     return this.rows.length === 1 ? "collecting" : null;
+  }
+
+  // Preview the latest movement at most twice a second. Sampling a prefix
+  // never consumes observations or changes the final three-view check.
+  preview(time: number): Float32Array | null {
+    if (
+      this.rows.length < 4 ||
+      time - this.lastPreview < 500 ||
+      this.rows.at(-1)?.time !== time ||
+      this.emptySince !== -Infinity
+    )
+      return null;
+    const recent = this.rows.filter((r) => time - r.time <= 5500);
+    if (recent.filter(visible).length < 4 || !moving(recent)) return null;
+    this.lastPreview = time;
+    return sample(recent, time);
   }
 
   // An explicit end is useful when a resting hand stays in view. Require
@@ -215,18 +282,14 @@ export class IsolatedSigns {
   private finish(): Segment {
     const rows = this.rows;
     this.rows = [];
-    const visible = ({ row }: Observation) => !!(row[42] || row[85]);
     while (rows.length && !visible(rows[rows.length - 1])) rows.pop();
     const count = rows.filter(visible).length;
     const review = this.policy.review;
     if (count < review.minFrames || count < rows.length * 0.2) return "short";
     const end = rows[rows.length - 1].time;
-    const reviewOnly = count < 8 + this.policy.stable - 1;
+    const reviewOnly = this.hasGap || count < 8 + this.policy.stable - 1;
     if (reviewOnly && end - rows[0].time < review.minDurationMs) return "short";
-    const motion = rows
-      .slice(1)
-      .filter(({ row }, i) => difference(row, rows[i].row) > 0.012).length;
-    if (motion < 3) return "unknown";
+    if (!moving(rows)) return "unknown";
     const samples = Array.from({ length: this.policy.stable }, (_, k) =>
       sample(rows, end - (k * 1000) / this.policy.fps),
     );

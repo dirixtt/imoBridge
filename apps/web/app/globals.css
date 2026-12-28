@@ -1498,3 +1498,93 @@ footer button:disabled {
   font-size: 14px;
   min-height: 44px;
 }
+
+/* Keep live scores next to the preview without covering hands or controls. */
+.camera > .view {
+  order: -2;
+}
+.uz-scores {
+  order: -1;
+  background: #f7faff;
+  border-bottom: 1px solid #dbe5f8;
+  min-height: 120px;
+  padding: 12px 18px;
+  font-size: 13px;
+  color: #142c57;
+}
+.uz-score-head,
+.uz-scores li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+}
+.uz-score-head {
+  flex-wrap: wrap;
+}
+.uz-score-head > span {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  font-weight: 750;
+  color: #415983;
+}
+.uz-scores ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+.uz-scores li {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+.uz-scores b {
+  font-variant-numeric: tabular-nums;
+  color: #1a4fc2;
+}
+.uz-scores i,
+.uz-scores i span {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  height: 5px;
+  background: #dbe4f6;
+}
+.uz-scores i span {
+  background: #688aca;
+}
+.uz-scores li:first-child i span {
+  background: #235ded;
+}
+.uz-scores p {
+  color: #465a77;
+  font-size: 12px;
+  margin-top: 8px;
+}
+@media (max-width: 540px) {
+  .uz-scores {
+    padding: 10px 14px;
+    min-height: 165px;
+  }
+  .uz-scores ol {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .uz-scores li {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 44px;
+    align-items: center;
+  }
+  .uz-scores b {
+    text-align: right;
+  }
+  .uz-scores i {
+    grid-area: 1/2;
+  }
+}
+.uz-manual > span {
+  width: 100%;
+  color: #465a77;
+  font-size: 13px;
+}

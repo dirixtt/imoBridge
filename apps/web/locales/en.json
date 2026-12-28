@@ -178,9 +178,19 @@
     "added": "UzSL · Added to text",
     "short": "Too few frames. Repeat the sign more slowly.",
     "interrupted": "Video interrupted. Repeat the whole sign.",
-    "suggestion": "Possible dictionary match. Check before adding."
+    "suggestion": "Possible dictionary match. Check before adding.",
+    "manual": "Selected word added manually."
   },
   "uzFinish": "Finish sign",
   "uzAccept": "Add to text",
-  "uzDismiss": "Skip"
+  "uzDismiss": "Skip",
+  "uzScores": "Model scores",
+  "uzLiveScores": "Live estimates",
+  "uzFinalScores": "Final scores",
+  "uzOther": "Other sign",
+  "uzScoreHint": "Model scores can be wrong. Automatic entry also requires matching motion.",
+  "uzUnverified": "Match unconfirmed. Compare your movement with the example in the list.",
+  "uzWaiting": "Keep moving. At least 4 frames with a visible hand are needed for an estimate.",
+  "uzReset": "Restart sign",
+  "uzChoose": "Add a word manually"
 }

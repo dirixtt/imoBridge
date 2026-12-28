@@ -178,9 +178,19 @@
     "added": "UzSL · Matnga qo‘shildi",
     "short": "Kadrlar kam. Ishorani sekinroq takrorlang.",
     "interrupted": "Video uzildi. Ishorani boshidan takrorlang.",
-    "suggestion": "Lug‘atdan taxminiy variant. Qo‘shishdan oldin tekshiring."
+    "suggestion": "Lug‘atdan taxminiy variant. Qo‘shishdan oldin tekshiring.",
+    "manual": "Tanlangan so‘z qo‘lda qo‘shildi."
   },
   "uzFinish": "Ishorani yakunlash",
   "uzAccept": "Matnga qo‘shish",
-  "uzDismiss": "O‘tkazib yuborish"
+  "uzDismiss": "O‘tkazib yuborish",
+  "uzScores": "Model baholari",
+  "uzLiveScores": "Ishora paytidagi taxminlar",
+  "uzFinalScores": "Yakuniy baholar",
+  "uzOther": "Boshqa ishora",
+  "uzScoreHint": "Model xato qilishi mumkin. Avtomatik qo‘shish uchun harakatning o‘xshashligi ham tekshiriladi.",
+  "uzUnverified": "Moslik tasdiqlanmadi. Harakatni ro‘yxatdagi namuna bilan solishtiring.",
+  "uzWaiting": "Harakatni davom ettiring. Dastlabki baho uchun qo‘l kamida 4 kadrda ko‘rinishi kerak.",
+  "uzReset": "Ishorani qayta boshlash",
+  "uzChoose": "So‘zni qo‘lda qo‘shish"
 }

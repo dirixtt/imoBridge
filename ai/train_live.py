@@ -104,7 +104,7 @@ def main():
                     order="Wrist x increasing, single hand first. Each slot has 21 xy and a presence bit, missing slots zero",
                     normalization="Wrist relative, x scaled by 16/9, middle MCP scale and first difference in graph",
                     confidence=0.90, similarity=cutoffs, stable=3, neutralMs=375, gapMs=550,
-                    decisionVersion="time-v1",
+                    reviewGapMs=1100, decisionVersion="time-v2",
                     review=dict(minFrames=6, sparseSimilarity=0.92, minDurationMs=1000,
                                 confidence=0.6, similaritySlack=0.06),
                     sha256=sha256(model.read_bytes()).hexdigest(), opset=17)

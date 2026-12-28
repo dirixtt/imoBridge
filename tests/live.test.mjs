@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   packHands,
   resolveTitle,
+  rankTitles,
   IsolatedSigns,
 } from "../packages/recognition/live.ts";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
@@ -125,5 +126,60 @@ test("manual ending and interruptions require neutral and cannot double insert",
       assert.equal(g.push(5250 + i * 125, blank), null);
     assert.equal(g.push(5625, blank), "ready");
     assert.equal(g.push(5750, frame(0)), "collecting");
+  }
+});
+
+test("model scores average softmax over all classes, including other", () => {
+  const view = (id) => ({
+    logits: policy.labels.map((_, i) => 1000 + (id === i ? Math.log(20) : 0)),
+    similarity: policy.labels.map(() => 1),
+  });
+  const [top] = rankTitles([view(2)], policy);
+  assert.equal(top.id, 2);
+  assert.ok(Math.abs(top.score - 0.5) < 1e-10);
+  const ranked = rankTitles([view(0), view(0), view(2)], policy);
+  assert.equal(ranked.length, 3);
+  assert.equal(ranked[0].id, 0);
+  assert.equal(ranked[1].id, 2);
+  assert.ok(Math.abs(ranked[0].score - 1.025 / 3) < 1e-10);
+  const invalid = view(1);
+  invalid.logits[2] = NaN;
+  assert.deepEqual(rankTitles([invalid], policy), []);
+  assert.deepEqual(rankTitles([view(1), view(1)], policy), []);
+});
+test("preview neither consumes movement nor scores static hands or queues repeated work", () => {
+  const g = new IsolatedSigns(policy),
+    baseline = new IsolatedSigns(policy),
+    idle = new IsolatedSigns(policy);
+  let n = 0;
+  for (let i = 0; i < 16; i++) {
+    const t = i * 125;
+    idle.push(t, frame(1));
+    assert.equal(idle.preview(t), null);
+    g.push(t, frame(i));
+    baseline.push(t, frame(i));
+    const prefix = g.preview(t);
+    if (prefix) {
+      n++;
+      assert.equal(prefix.length, 24 * 86);
+    }
+    assert.equal(g.preview(t), null);
+  }
+  assert.equal(n, 4);
+  assert.deepEqual(g.complete(), baseline.complete());
+  g.reset();
+  assert.equal(g.preview(5000), null);
+});
+test("a long interval can only yield a reviewed sign and a real stall cancels it", () => {
+  for (const delay of [0, 650, 1200]) {
+    const g = new IsolatedSigns(policy);
+    let interrupted = false;
+    for (let i = 0; i < 14; i++) {
+      const r = g.push(i * 125 + (i >= 5 ? delay : 0), frame(i));
+      if (r === "interrupted") interrupted = true;
+    }
+    assert.equal(interrupted, delay === 1200);
+    if (interrupted) assert.equal(g.complete(), null);
+    else assert.equal(g.complete().reviewOnly, delay > 0);
   }
 });

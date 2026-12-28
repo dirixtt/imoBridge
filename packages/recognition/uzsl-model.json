@@ -90,7 +90,8 @@
   "stable": 3,
   "neutralMs": 375,
   "gapMs": 550,
-  "decisionVersion": "time-v1",
+  "reviewGapMs": 1100,
+  "decisionVersion": "time-v2",
   "review": {
     "minFrames": 6,
     "sparseSimilarity": 0.92,

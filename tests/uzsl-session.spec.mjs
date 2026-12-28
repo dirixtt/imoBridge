@@ -7,7 +7,7 @@ async function injectWorkers(page) {
     window.fixture = { loads: 0, closed: 0, frames: 0, replies: 0 };
     const state = window.fixture;
     // Use a deterministic synthetic capture clock. A host
-    // stall over 550 ms would otherwise split one fixture into two gestures.
+    // stall over 1100 ms would otherwise split one fixture into two gestures.
     // Wall-clock capture and stalled inputs are covered in browser.spec.mjs.
     let capture = performance.now();
     performance.now = () => capture;
@@ -48,9 +48,16 @@ async function injectWorkers(page) {
           return;
         }
         const outputs = samples.map(() => ({
-          logits: this.labels.map((_, i) => (i === state.id ? 14 : 0)),
-          similarity: this.labels.map(() => 1),
+          logits: this.labels.map((_, i) =>
+            i === state.id ? (state.logit ?? 14) : 0,
+          ),
+          similarity: this.labels.map(() => state.sim ?? 1),
         }));
+        if (samples.length === 1) {
+          if (state.defer) state.sendPreview = () => this.reply({ outputs });
+          else this.reply({ outputs });
+          return;
+        }
         if (state.replies++ === 0) {
           const button = document.querySelector(".live-controls .primary");
           button.click();
@@ -171,5 +178,83 @@ test("sparse dictionary matches require review and a manual end waits for neutra
   expect(
     await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),
   ).toBe(true);
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("live percentages use model scores and rejected titles stay manual", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.setViewportSize({ width: 350, height: 810 });
+  await page.goto("/");
+  await page.locator("nav select").selectOption("ru");
+  const draft = page.locator(".entry textarea");
+  const panel = page.locator(".uz-scores");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 45000,
+  });
+  await expect(panel.locator("li")).toHaveCount(0);
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      frames: 12,
+      hold: true,
+      replies: 1,
+      id: 2,
+      logit: Math.log(20),
+      sim: 0.2,
+    }),
+  );
+  await expect(panel.locator("li")).toHaveCount(3);
+  await expect(panel.locator("li").first()).toHaveText("Rahmat50%");
+  await expect(panel.locator("strong")).toHaveText("Пока вы показываете жест");
+  await expect(draft).toHaveValue("");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await page.evaluate(() => (window.fixture.hold = false));
+  await expect(panel.locator("strong")).toHaveText("Итоговые оценки");
+  await expect(draft).toHaveValue("");
+  await page.locator(".uz-manual button").first().click();
+  await expect(draft).toHaveValue("Rahmat");
+  await expect(page.locator(".uz-source li")).toHaveCount(0);
+  await page.evaluate(() =>
+    Object.assign(window.fixture, { frames: 14, id: 0, logit: 10 }),
+  );
+  await expect(panel.locator("li").first()).toContainText("Другой жест");
+  await expect(panel.locator("strong")).toHaveText("Итоговые оценки");
+  await expect(page.locator(".uz-manual")).toHaveCount(0);
+  await expect(draft).toHaveValue("Rahmat");
+  await page.locator(".live-controls .primary").click();
+  await expect(panel).toHaveCount(0);
+  await page.locator(".live-controls .primary").click();
+  await expect(panel.locator("li")).toHaveCount(0);
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("a slow preview cannot overwrite the final decision or swallow its frames", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.goto("/");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 45000,
+  });
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      replies: 1,
+      id: 2,
+      frames: 14,
+      defer: true,
+    }),
+  );
+  await expect(page.locator("[data-phase=checking]")).toBeVisible();
+  await page.evaluate(() => {
+    window.fixture.id = 3;
+    window.fixture.sendPreview();
+  });
+  await expect(page.locator(".entry textarea")).toHaveValue("Yordam");
+  await expect(page.locator(".uz-scores li").first()).toContainText("Yordam");
   await page.locator(".live-controls .secondary").click();
 });

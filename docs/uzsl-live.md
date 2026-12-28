@@ -4,17 +4,23 @@ This mode is a research preview. It attempts one dictionary title per movement, 
 
 ## Runtime
 
-The browser uses unmirrored MediaPipe landmarks on CPU. The display mirror does not change input. Pack xy in increasing wrist x order on a 16:9 padded canvas and set one presence bit per slot. Sample at up to 8 Hz. Missing hands are zero. A 375 ms absence ends a segment. The finish button checks a gesture while hands are still visible. After that button, a movement over 12 seconds or a gap over 550 ms during a sign, both hands must leave the frame before another sign starts. Motion across at least three intervals is required. A dedicated ONNX Runtime Web WASM worker checks the model digest.
+The browser uses unmirrored MediaPipe landmarks on CPU. The display mirror does not change input. Pack xy in increasing wrist x order on a 16:9 padded canvas and set one presence bit per slot. Sample at up to 8 Hz. Missing hands are zero. A 375 ms absence ends a segment. The finish button checks a gesture while hands are still visible. After that button, a movement over 12 seconds or a gap over 1100 ms during a sign, both hands must leave the frame before another sign starts. A restart button also clears a blocked segment after an interruption or timeout. Motion across at least three intervals is required. A dedicated ONNX Runtime Web WASM worker checks the model digest.
 
-Decision policy `time-v1` takes 24 nearest observations at evenly spaced times between the first and last visible hands, preserving interior missing masks. The next two views end 125 and 250 ms earlier. Previously, removing two observations at 3 FPS cut off 667 ms. No missing finger coordinates are synthesized. All three views must predict the same supported title. A background vote, conflicting vote or malformed output rejects the entire match.
+Decision policy `time-v2` takes 24 nearest observations at evenly spaced times between the first and last visible hands, preserving interior missing masks. The next two views end 125 and 250 ms earlier. Previously, removing two observations at 3 FPS cut off 667 ms. No missing finger coordinates are synthesized. All three views must predict the same supported title. A background vote, conflicting vote or malformed output rejects the entire match.
 
 - Automatic entry requires ten or more visible observations, softmax probability at least 0.90 and the original class-specific similarity threshold on every view.
-- A suggestion needs at least two views passing the same strict thresholds. The third needs at least 0.60 probability and similarity within 0.06 of the class cutoff. With six to nine visible observations, the movement must span at least one second and every view must also reach 0.92 similarity. These sparse results are always suggestions.
+- A suggestion needs at least two views passing the same strict thresholds. The third needs at least 0.60 probability and similarity within 0.06 of the class cutoff. With six to nine visible observations or an interval over 550 ms, the movement must span at least one second and every view must also reach 0.92 similarity. These sparse results are always suggestions.
 - A suggestion can be added to the current draft or skipped. A new gesture, pause, stop or mode change dismisses it. Suggestions never trigger speech. Scores are internal heuristics and have no interpretation as user accuracy.
 
 The [versioned model contract](../packages/recognition/uzsl-model.json) contains the shape, label order, model digest, original dictionary paths, thresholds and timing. Deploy only the approved weights and inference runtime. The build takes a verified release/uzsl-v2.bin, a private training export or a pinned download from the Vercel site. Bootstrap a new digest on Vercel with the approved binary before a clean hosted rebuild. Keep model files out of Git. Never upload recordings, arrays or the complete dictionary.
 
 The local source strip shows up to 12 recently accepted labels in order. Typing or editing the draft does not rewrite those labels. Clearing the draft, switching modes or stopping the camera clears the strip. A result still in flight when the user pauses is ignored even after resuming. Speech remains manual. No language model infers missing words.
+
+## Scores below the camera
+
+A single prefix inference uses the most recent 5.5 seconds after four visible observations and three changes. It runs at most twice per second. The worker accepts only one outstanding job. New observations continue to enter the sampler during a preview. A completed sign takes priority over a late preview. Pausing or changing modes invalidates the result.
+
+The top three percentages use softmax over the complete 21-class output, including the other class. The final ranking averages the three softmax distributions without renormalizing the leaders. These scores are uncalibrated. A high score can still fail motion similarity or agreement. A prefix never inserts text. If a rejected final result has a dictionary leader with at least 20% of the mass, the user can manually insert a displayed title with at least 5%. This edit stays separate from recognition history.
 
 ## Evidence and limits
 
@@ -33,7 +39,13 @@ On 2026-12-28 we verified the 35 source digests and extracted the same clips aga
 | 3 | 15 | 20 | 0 | 2 |
 | 2 | 4 | 8 | 8 | 6 |
 
-At 3 Hz the two missed clips were Tinglamoq and Rozi bo‘lmoq. A separate stress test compressed each full movement into just six observations at 3 Hz or eight at 4 Hz. The previous version skipped all of them. The update offered six and eleven correct suggestions respectively, with no automatic insertions. An early six-observation experiment produced a wrong suggestion. We added a stricter similarity floor for sparse input. In the final runs no incorrect title was added or suggested and all 13 fitted distractors were rejected at each rate. Parameters were adjusted on these same examples. The results measure regression on familiar clips with simulated sampling. They cannot establish accuracy on unseen people, live camera tracking, pauses within gestures or irregular frame drops. At 1 Hz the gap exceeds the interruption limit.
+At 3 Hz the two missed clips were Tinglamoq and Rozi bo‘lmoq. A separate stress test compressed each full movement into just six observations at 3 Hz or eight at 4 Hz. The previous version skipped all of them. The update offered six and eleven correct suggestions respectively, with no automatic insertions. An early six-observation experiment produced a wrong suggestion. We added a stricter similarity floor for sparse input. In the final runs no incorrect title was added or suggested and all 13 fitted distractors were rejected at each rate. Parameters were adjusted on these same examples. The results measure regression on familiar clips with simulated sampling. They cannot establish accuracy on unseen people, live camera tracking, pauses within gestures or irregular frame drops. At 1 Hz the gap exceeded the time-v1 interruption limit.
+
+### Interruption and preview diagnostic
+
+Using 11 previously fitted SHAROIT PLYUS clips, compare 09ff081 with time-v2 and the same v2 weights. At 8 Hz both accepted all six fitted positives and rejected all five fitted distractors. For a 3 Hz replay with 450 ms added after the fifth frame (a single interval of about 783 ms), the prior policy discarded all six targets. The new policy offered the six correct titles for confirmation with zero automatic entries. Both rejected all five distractors. At 1 Hz neither produced a confirmed match or suggestion on this subset. Slow sampling still loses movements.
+
+An offline Chromium test replayed extracted observations through the real ONNX worker and editor. Rahmat entered the draft at 8 Hz, Yordam required review at 3 Hz with an extra delay, and Futbol was classified as other. Only the timing and camera inputs were simulated. All 11 clips are training-side diagnostics. No new signer accuracy or real-camera throughput follows from these checks.
 
 ## Reproduction with separate permission
 
