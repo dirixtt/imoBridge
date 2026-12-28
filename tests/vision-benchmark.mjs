@@ -57,13 +57,17 @@ try {
         if (String(url).includes("/vision/worker.js")) {
           let sent = 0,
             captured = 0,
+            direct = false,
             width = 0;
           const send = this.postMessage.bind(this);
           this.postMessage = (data, ...rest) => {
             if (data.frame) {
               sent = performance.now();
               captured = data.time;
-              width = data.frame.width;
+              direct =
+                typeof VideoFrame === "function" &&
+                data.frame instanceof VideoFrame;
+              width = data.frame.displayWidth ?? data.frame.width;
             }
             send(data, ...rest);
           };
@@ -74,6 +78,7 @@ try {
               window.boot.first ??= performance.now() - window.epoch;
             if (data.type === "result")
               window.times.push({
+                direct,
                 captured,
                 compute: data.computeMs,
                 sent,
@@ -277,6 +282,7 @@ try {
       layouts: endMain.LayoutCount - startMain.LayoutCount,
       detected: rows.filter((r) => r.hands).length,
       total: rows.length,
+      directFrames: rows.filter((r) => r.direct).length,
       inputWidths: [...new Set(rows.map((r) => r.width))],
       prepareMs: quantiles(rows.map((r) => r.prepare)),
       ...(rows.every((r) => Number.isFinite(r.compute))

@@ -192,8 +192,10 @@ test("a generated 1 FPS input is diagnosed and a stalled feed drops to zero", as
   expect(await rates.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );
+  await expect(rates).toContainText(/Подготовка кадра.*MediaPipe.*ms/);
   await page.evaluate(() => clearInterval(window.timer));
   await expect(rates).toHaveText(/Вход 0 FPS.*Просмотр 0 FPS.*Анализ 0 FPS/);
+  await expect(rates).not.toContainText("Подготовка кадра");
   await expect(page.locator(".entry textarea")).toHaveValue("");
   await page.locator(".live-controls .secondary").click();
   await expect(rates).toHaveCount(0);

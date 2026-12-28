@@ -5,13 +5,33 @@ Keep the camera panel visible and wait for the model to load. Compare several tw
 - Input counts frames delivered to the video element, including dropped frames, using the browser playback-quality counter. The physical sensor rate is unknown. If input is low, check lighting and competing camera clients.
 - Preview counts video frame callbacks. These are opportunities to display a new frame. A busy main thread may miss callbacks. Keep the page visible. Unsupported counters show a dash.
 - Analysis counts completed tracking results. Milliseconds show mean time from capture start to worker reply in that window. Low analysis with normal video suggests a processing bottleneck. Check CPU usage and power mode. The overlay FPS badge also refers to analysis.
-- Below 8 completed frames per second the app shows a hint. The model samples up to 8 observations per second. At 1 FPS the gap between samples exceeds its 550 ms interruption limit and partial signs are discarded. Duplicating a frame would supply false motion timing.
+- Below 8 completed frames per second the app also shows mean frame preparation time (including dispatch) and mean MediaPipe computation time for completed frames. These exclude worker scheduling and reply overhead. A hand tracker taking 1000 ms per frame limits analysis to about 1 FPS even when the preview is smooth.
+- UzSL samples up to 8 observations per second. A gap above 550 ms through 1100 ms restricts a sufficiently sampled movement to manual review. Longer gaps interrupt it until neutral. At 1 FPS many signs have too few observations to propose any title.
 
 ## Reproduction
 
 Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on localhost. Set `BENCH_URL` to the local address and `CHROMIUM_PATH` to a Chromium executable if needed. Run `npm run bench:vision` with `PALM_FIXTURE=1` for a generated static palm and again without it for Chromium's generated camera. Use the same benchmark script for both builds. No real camera, microphone or call is used.
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
+
+## 2026-12-28 • Native video frames for UzSL
+
+The UzSL hand tracker accepts transferable VideoFrame objects on supporting browsers. The page and worker must both support this path. Larger inputs still use the original resize operation, and rotated or flipped frames with exposed metadata use bitmaps. A failed native transfer falls back immediately. A failed worker read drops that frame and switches subsequent captures to bitmaps. Personal shortcuts retain their existing bitmap path. There is only one capture in flight.
+
+Chromium 156 on two shared logical CPUs, local static builds, 640 × 480, two drawn hands (`PALM_FIXTURE=2`), 24 FPS requested. Four fresh browser processes in execution order, 12 s each after warmup. Times are median / p95 in ms. Preparation here ends just before postMessage, while the on-screen meter also includes the dispatch call. A zero means below timer resolution. The separate ONNX probe uses blank tensors.
+
+| Build | Input FPS | Preview FPS | Analysis FPS | CPU % | Prepare | MediaPipe | ONNX ×3 | Both hands | Gaps >550 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| f82faec | 20.91 | 18.83 | 3.83 | 167 | 5.1 / 17.7 | 161.9 / 718.5 | 52.4 / 294.2 | 46/46 | 2 |
+| Native | 22.54 | 21.71 | 4.41 | 149 | 0 / 0.7 | 176.9 / 448.8 | 2.9 / 5.2 | 53/53 | 2 |
+| Native | 23.67 | 23.42 | 5.92 | 140 | 0 / 0.1 | 152.3 / 292.3 | 3.9 / 6.8 | 71/71 | 0 |
+| f82faec | 22.99 | 22.49 | 5.50 | 144 | 5.7 / 24.6 | 149 / 316.9 | 8.6 / 16.8 | 66/66 | 0 |
+
+Cold startup differs from sustained tracking. The first worker round trip alone took 2829.5, 1948.3, 1995.3 and 1145.8 ms in run order. It can occupy almost the entire first two-second meter window. A separate Chromium fake camera test with no hands displayed 1 FPS on the initial reading. Check several more windows before diagnosing a persistent slowdown.
+
+All 124 frames in the updated windows used the native path at full width. Mean analysis grew from 4.67 to 5.17 FPS. Host load varied visibly even in the unchanged ONNX probe, so the FPS and CPU differences are preliminary. The repeatable improvement was preparation time. Both builds still had long gaps. A separate baseline probe recorded 952.6 ms p95 in MediaPipe at 22.15 input FPS. This can explain periods near 1 analysis FPS, though the user's device remains unmeasured. Remote ONNX execution would leave the dominant hand tracking cost on the device.
+
+Run `node tests/video-frame-parity.mjs` against the same local build with Chromium. Two actual workers process corresponding video snapshots on 30 generated frames with zero, one and two hands. Both paths returned 41 hand detections with matching handedness and identical x/y for 861 landmarks. Both missed one hand for one frame at the abrupt switch to two hands. This compares capture methods only. Physical camera formats, continuous signing, end-of-sign latency, calls and accuracy on unseen signers still need separate tests.
 
 ## 2026-12-28 • UzSL Beta camera scheduling
 

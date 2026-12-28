@@ -39,15 +39,23 @@ export type Tracking = {
     received: number | null;
     preview: number | null;
     analysisMs: number | null;
+    timing?: { prepareMs: number; computeMs: number };
   };
   hands: (Point[] | null)[];
   pose?: PoseState;
   status: "loading" | "ready" | "failure";
 };
 type Reply =
-  | { type: "ready"; gestures: boolean }
+  | { type: "ready"; gestures: boolean; videoFrame?: boolean }
+  | { type: "bitmapRequired"; epoch: number }
   | { type: "failure" }
-  | { type: "result"; hands: Detection[]; poses: Prediction[]; epoch: number };
+  | {
+      type: "result";
+      computeMs?: number;
+      hands: Detection[];
+      poses: Prediction[];
+      epoch: number;
+    };
 export function trackVideo(
   video: HTMLVideoElement,
   report: (frame: Tracking) => void,
@@ -58,6 +66,7 @@ export function trackVideo(
     running = true,
     ready = false,
     busy = false,
+    direct = false,
     disposed = false;
   let animation = 0,
     latest = 0,
@@ -73,6 +82,10 @@ export function trackVideo(
     received = 0,
     preview = 0,
     completed = 0,
+    captureMs = 0,
+    prepareTotal = 0,
+    computeTotal = 0,
+    timed = 0,
     elapsed = 0;
   let current: Tracking = { status: "loading", hands: [], fps: null };
   function measure() {
@@ -92,6 +105,14 @@ export function trackVideo(
           received: frames >= received ? rate(frames - received) : null,
           preview: videoFrames ? rate(preview) : null,
           analysisMs: completed ? Math.round(elapsed / completed) : null,
+          ...(timed
+            ? {
+                timing: {
+                  prepareMs: Math.round((prepareTotal * 10) / timed) / 10,
+                  computeMs: Math.round((computeTotal * 10) / timed) / 10,
+                },
+              }
+            : {}),
         },
       };
       report(current);
@@ -99,6 +120,7 @@ export function trackVideo(
     started = now;
     received = frames;
     preview = completed = elapsed = 0;
+    prepareTotal = computeTotal = timed = 0;
   }
   function startMeter() {
     clearInterval(interval);
@@ -148,6 +170,17 @@ export function trackVideo(
     dispose();
     report({ fps: null, hands: [], status: "failure" });
   }
+  function send(frame: ImageBitmap | VideoFrame, time: number, id: number) {
+    try {
+      worker!.postMessage({ frame, time, epoch: id }, [frame]);
+    } catch (error) {
+      frame.close();
+      throw error;
+    }
+    captureMs = performance.now() - time;
+    watchdog = setTimeout(fail, 10000);
+  }
+
   // Retain just a frame counter while busy. Copy the newest video frame
   // as soon as the worker is free, without another display refresh.
   async function pump() {
@@ -181,6 +214,26 @@ export function trackVideo(
         1,
         640 / Math.max(video.videoWidth, video.videoHeight),
       );
+      // WebCodecs can transfer the current video image without building an
+      // intermediate bitmap on the UI thread. Keep the original resize path.
+      if (direct && ratio === 1) {
+        try {
+          const frame = new VideoFrame(video);
+          if (
+            frame.displayWidth === video.videoWidth &&
+            frame.displayHeight === video.videoHeight &&
+            !("rotation" in frame && frame.rotation) &&
+            !("flip" in frame && frame.flip)
+          ) {
+            send(frame, now, id);
+            return;
+          }
+          frame.close();
+        } catch {
+          // Constructor or structured transfer unavailable on this device.
+        }
+        direct = false;
+      }
       const frame = await createImageBitmap(
         video,
         ratio < 1
@@ -194,10 +247,10 @@ export function trackVideo(
       if (disposed || id !== epoch) {
         frame.close();
         busy = false;
+        void pump();
         return;
       }
-      worker!.postMessage({ frame, time: now, epoch: id }, [frame]);
-      watchdog = setTimeout(fail, 10000);
+      send(frame, now, id);
     } catch {
       fail();
     }
@@ -211,6 +264,10 @@ export function trackVideo(
       clearTimeout(watchdog);
       if (data.type === "failure") return fail();
       if (data.type === "ready") {
+        direct =
+          mode === "uzsl" &&
+          data.videoFrame === true &&
+          typeof VideoFrame === "function";
         ready = true;
         // Do not count model download time against the first analysis window.
         if (running) startMeter();
@@ -227,10 +284,26 @@ export function trackVideo(
         return;
       }
       busy = false;
-      if (data.type !== "result" || data.epoch !== epoch) return;
+      if (data.type === "bitmapRequired") {
+        direct = false;
+        void pump();
+        return;
+      }
+      if (data.epoch !== epoch) {
+        void pump();
+        return;
+      }
       const captured = lastCapture;
       idleSince = data.hands.length ? Infinity : Math.min(captured, idleSince);
       completed++;
+      if (
+        typeof data.computeMs === "number" &&
+        Number.isFinite(data.computeMs)
+      ) {
+        prepareTotal += captureMs;
+        computeTotal += data.computeMs;
+        timed++;
+      }
       elapsed += performance.now() - captured;
       void pump();
       observe?.(

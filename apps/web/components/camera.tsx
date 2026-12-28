@@ -288,6 +288,12 @@ export function CameraPanel({
             {metrics.rates.analysisMs !== null &&
               ` · ${metrics.rates.analysisMs} ms`}
           </span>
+          {metrics.fps !== null && metrics.fps < 8 && metrics.rates.timing && (
+            <span className="w-full text-center">
+              {t.prepareRate} <b>{metrics.rates.timing.prepareMs}</b> ms ·
+              MediaPipe <b>{metrics.rates.timing.computeMs}</b> ms
+            </span>
+          )}
           {metrics.fps !== null && metrics.fps < 8 && (
             <span className="w-full text-center">
               {metrics.rates.received !== null && metrics.rates.received < 8

@@ -94,6 +94,7 @@
   "slowAnalysis": "Slow analysis can miss signs. Close unused apps.",
   "inputRate": "Input",
   "previewRate": "Preview",
+  "prepareRate": "Frame preparation",
   "analysisRate": "Analysis",
   "handsCount": "Hands",
   "micHint": "Speech is recognized on this device",

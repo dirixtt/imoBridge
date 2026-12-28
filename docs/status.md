@@ -35,3 +35,7 @@ For the [camera benchmark](camera-performance.md), two local builds used Chromiu
 ## 2026-12-28 • Live dictionary scores
 
 Added live and final top-three scores, manual title selection on eligible rejections and review-only recovery for intervals above 550 through 1100 ms. The [interruption diagnostic](uzsl-live.md) recovered six suggestions on six fitted examples with a simulated stall. The approved model and 20 supported titles are unchanged. Temporary clips and 11 hand arrays were removed. Both builds, 42 unit tests, seven targeted browser checks and two synthetic parity fixtures passed. Testing with new signers and physical cameras is still pending.
+
+## 2026-12-28 • Camera preparation and hand tracking
+
+Added native frame transfer for supported UzSL cameras and separate preparation and tracking timings below 8 analysis FPS. [Four synthetic 480p runs](camera-performance.md) averaged 4.67 → 5.17 analysis FPS. The 10–15 FPS target remains open. Next, profile MediaPipe under sustained one- and two-hand movement and test on a physical Windows laptop. Model, title list, thresholds and personal shortcuts are unchanged.

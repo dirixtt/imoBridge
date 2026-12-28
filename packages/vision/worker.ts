@@ -3,7 +3,7 @@ import type {
   HandLandmarker,
 } from "@mediapipe/tasks-vision";
 declare const exports: typeof import("@mediapipe/tasks-vision");
-type Input = { frame: ImageBitmap; time: number; epoch: number };
+type Input = { frame: ImageBitmap | VideoFrame; time: number; epoch: number };
 let recognizer: GestureRecognizer | undefined;
 let tracker: HandLandmarker;
 // Use the native file path to keep the model out of the graph's serialized options.
@@ -52,7 +52,11 @@ async function start() {
       }
     }
   }
-  postMessage({ type: "ready", gestures: Boolean(recognizer) });
+  postMessage({
+    type: "ready",
+    gestures: Boolean(recognizer),
+    videoFrame: !personal && !recognizer && typeof VideoFrame === "function",
+  });
 }
 onmessage = ({ data }: { data: Input }) => {
   try {
@@ -75,7 +79,11 @@ onmessage = ({ data }: { data: Input }) => {
       })),
     });
   } catch {
-    postMessage({ type: "failure" });
+    // Some engines expose WebCodecs but cannot upload a VideoFrame to WebGL.
+    // Skip this capture and ask the sender for bitmaps on subsequent frames.
+    if (typeof VideoFrame === "function" && data.frame instanceof VideoFrame)
+      postMessage({ type: "bitmapRequired", epoch: data.epoch });
+    else postMessage({ type: "failure" });
   } finally {
     data.frame.close();
   }

@@ -93,3 +93,115 @@ test("synthetic video skips queued frames, counts completions and ignores pre-pa
   tracker.dispose();
   assert.equal(callback, null);
 });
+
+test("synthetic UzSL capture falls back without counting rejected frames or queuing stale images", async (t) => {
+  let callback,
+    latest,
+    now = 100,
+    index = 0;
+  const closed = [],
+    sent = [],
+    observed = [];
+  const video = {
+    videoWidth: 640,
+    videoHeight: 480,
+    readyState: 4,
+    requestVideoFrameCallback(fn) {
+      callback = fn;
+      return 1;
+    },
+    cancelVideoFrameCallback() {},
+  };
+  const worker = {
+    postMessage({ frame }, transfer) {
+      assert.equal(transfer[0], frame);
+      if (frame instanceof VideoFrame && index === 5)
+        throw Error("No transfer");
+      sent.push(frame);
+    },
+    terminate() {},
+  };
+  t.mock.method(performance, "now", () => now);
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  globalThis.Worker = function () {
+    return worker;
+  };
+  globalThis.VideoFrame = class {
+    displayWidth = 640;
+    displayHeight = 480;
+    id = index;
+    close() {
+      closed.push(this.id);
+    }
+  };
+  globalThis.createImageBitmap = async (_, opts) => ({ id: index, opts });
+  const start = () => {
+    const tracker = trackVideo(
+      video,
+      (v) => (latest = v),
+      (time) => observed.push(time),
+      "uzsl",
+    );
+    worker.onmessage({
+      data: { type: "ready", gestures: false, videoFrame: true },
+    });
+    return tracker;
+  };
+  let tracker = start();
+  t.after(() => {
+    tracker.dispose();
+    delete globalThis.Worker;
+    delete globalThis.VideoFrame;
+    delete globalThis.createImageBitmap;
+  });
+  const tick = (ms) => {
+    now += ms;
+    t.mock.timers.tick(ms);
+  };
+  const show = async () => {
+    tick(100);
+    index++;
+    callback();
+  };
+  const reply = () =>
+    worker.onmessage({
+      data: { type: "result", epoch: 0, hands: [], poses: [], computeMs: 13.5 },
+    });
+  await show();
+  await show();
+  await show();
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0] instanceof VideoFrame);
+  worker.onmessage({ data: { type: "bitmapRequired", epoch: 0 } });
+  await Promise.resolve();
+  assert.deepEqual(observed, []);
+  tick(20);
+  reply();
+  await show();
+  tick(20);
+  reply();
+  assert.deepEqual(
+    sent.map((f) => f.id),
+    [1, 3, 4],
+  );
+  assert.ok(sent.slice(1).every((f) => !(f instanceof VideoFrame)));
+  tick(1560);
+  assert.equal(latest.fps, 1);
+  assert.deepEqual(latest.rates.timing, { prepareMs: 0, computeMs: 13.5 });
+  tick(2000);
+  assert.equal(latest.rates.timing, undefined);
+  tracker.dispose();
+  tracker = start();
+  await show();
+  assert.deepEqual(closed, [5]);
+  assert.equal(sent.at(-1).id, 5);
+  assert.ok(!(sent.at(-1) instanceof VideoFrame));
+  reply();
+  tracker.dispose();
+  video.videoWidth = 1280;
+  video.videoHeight = 960;
+  tracker = start();
+  await show();
+  assert.equal(sent.at(-1).opts.resizeWidth, 640);
+  assert.equal(sent.at(-1).opts.resizeHeight, 480);
+});
