@@ -67,3 +67,41 @@ The two single-hand comparisons were 3.08 → 2.58 and 3.07 → 4.92 analysis FP
 One additional two-hand comparison was discarded in full. In the older build the requested 12 s window ran for 19.21 s with 6.61 generated FPS, 5.78 input, 3.90 preview and 0.78 analysis. Its matching updated run had 2.41 analysis FPS. The replacement pair lasted 12.01 s each. The older build reached 1.00 analysis FPS with 11.57 input, 8.49 preview and 448.4 / 4598.4 ms vision-worker time. The first result on the new build could still take 5.75 s. Host contention affected both the source and processing. These intervals are unsuitable for direct comparison with the earlier 10 FPS host.
 
 The repeatable gain is fewer browser layouts. The median vision-worker delay still dominates the three ONNX passes. Keep processing local. Next, measure worker compute separately from message delivery during startup and sustained two-hand movement on a physical device. The end of a real sign through the appearance of text has not been timed.
+
+## 2026-12-28 • UzSL capture and resume
+
+The UzSL worker now uses the exact hand subtask from the pinned Gesture Recognizer archive. This skips the personal pose classifier and reduces the requested model from 8,373,440 to 7,819,105 bytes. The separate ONNX model loads once per camera session. Pause resets the segment and invalidates pending results. Resume waits for a fresh analysis instead of reloading ONNX. Stop releases both workers.
+
+Run `npm run bench:vision` against each loopback build. Set `PALM_FIXTURE=1` or `PALM_FIXTURE=2`. The benchmark records the click, vision initialization, first result, ONNX readiness, worker count and time from resume click to a fresh result with the classifier ready. Usable time is the later of the first hand analysis and model readiness. It excludes the user's gesture and is not end-of-sign latency. Worker compute measures the synchronous MediaPipe call. The remainder includes transfer, event delivery, scheduling and output conversion.
+
+The following are individual Chromium 156 runs with synthetic video at 640 × 480 and 24 FPS requested. Both builds used the same script on a shared CPU host. The earlier build is c68af64. CPU percentages use one logical core as 100%. Vision and ONNX columns are median / p95 milliseconds. The ONNX probe runs separately on blank tensors. The number of available CPUs is restricted with Linux taskset. Host load was variable.
+
+| CPUs | Build | Hands | Input FPS | Preview FPS | Analysis FPS | CPU % | First result ms | Usable ms | Resume ms | ONNX loads | Vision ms | ONNX ×3 ms |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | Updated | 1 | 17.21 | 15.79 | 2.83 | 150 | 4013 | 4558 | 96 | 1 | 235.1 / 974.2 | 7.1 / 26.3 |
+| 2 | Previous | 1 | 19.25 | 16.33 | 2.17 | 165 | 1891 | 2480 | 2464 | 2 | 272.7 / 1132.8 | 9 / 49.7 |
+| 2 | Previous | 2 | 16.28 | 13.13 | 1.58 | 172 | 4361 | 4600 | 10669 | 2 | 371.4 / 1909.9 | 14.2 / 193 |
+| 2 | Updated | 2 | 21.66 | 19.91 | 3.25 | 156 | 7038 | 7369 | 628 | 1 | 244.8 / 543.1 | 16.9 / 125.9 |
+
+The two-CPU comparison used fresh browser processes in the order updated/previous for one hand and previous/updated for two. The same number of hands was found on all analyzed frames (34/34 versus 26/26 with one, 39/39 versus 19/19 with two). A lower input rate in the earlier two-hand run and variable host contention confound the FPS comparison. The previous build's 10.67 s resume with two hands was an outlier. The updated build loaded ONNX only once and resumed in under 0.7 s in these trials. Cold readiness was slower in both scenes. The 10–15 FPS target is still open.
+
+In the release candidate, median synchronous MediaPipe work was 230.9 ms with one hand and 242.3 ms with two. Median messaging and scheduling overhead was 1.5 ms and 2.2 ms respectively. These wall times include host contention. The ONNX classifier remains local. Moving classification alone off-device would leave the dominant cost in the browser.
+
+### Landmark equivalence
+
+Run `CHROMIUM_PATH=/usr/bin/chromium node tests/vision-parity.mjs` against a local server, setting `BENCH_URL` as needed. It runs both real CPU graphs twice, alternating order on the same generated 30-frame sequence with small rotations. The first check requiring perfect detection failed on four of 120 frames. All four were frame index 15, a hard cut from a single large palm to two smaller ones. Each graph found only one hand at the cut and recovered both on the following frame. The regression test records this shared exception and rejects any other miss, false positive, fallback or graph disagreement. Across 5,166 comparisons of detected x, y and z values, maximum error was zero. These are synthetic tracking checks, with no measure of accuracy on people or latency from a real signed phrase to text.
+
+### Earlier experiment excluded from the release
+
+An earlier candidate started both runtime initializations together and passed the task bytes in memory. In four matched scenes on one and two logical CPUs it reduced resume time but increased cold time to the first usable result in all four comparisons. It also reduced sustained throughput in three. That loading strategy was removed. These timings refer only to the rejected experiment.
+
+| CPUs | Build | Hands | Input FPS | Preview FPS | Analysis FPS | CPU % | First result ms | Usable ms | Resume ms | ONNX loads | Vision ms | ONNX ×3 ms |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | Previous | 1 | 22.49 | 21.99 | 5.58 | 137 | 4208 | 4532 | 3126 | 2 | 155.1 / 256.5 | 86.8 / 296.7 |
+| 2 | Previous | 2 | 21.08 | 20.08 | 5.58 | 135 | 2770 | 3228 | 1531 | 2 | 134.9 / 291.6 | 4.7 / 10.5 |
+| 2 | Trial | 2 | 22 | 21.08 | 4 | 156 | 3405 | 3405 | 569 | 1 | 189.5 / 499.8 | 21.1 / 26.3 |
+| 2 | Trial | 1 | 19.21 | 17.03 | 2.34 | 164 | 6241 | 6241 | 189 | 1 | 333.3 / 658.4 | 15.2 / 81 |
+| 1 | Trial | 1 | 22.16 | 20 | 3.5 | 101 | 7348 | 7348 | 83 | 1 | 214.7 / 658 | 11.3 / 108.2 |
+| 1 | Previous | 1 | 22.75 | 21.42 | 3.5 | 100 | 6367 | 6858 | 4612 | 2 | 242.1 / 438.1 | 6.8 / 31.6 |
+| 1 | Trial | 2 | 20.25 | 18.16 | 2.5 | 100 | 10851 | 10851 | 711 | 1 | 293.1 / 817.9 | 10.6 / 16.9 |
+| 1 | Previous | 2 | 23.58 | 23.16 | 4.58 | 100 | 9491 | 10453 | 3653 | 2 | 200.6 / 322.3 | 11.9 / 27.4 |

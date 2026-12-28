@@ -162,6 +162,7 @@
   "dMore": "Show more",
   "dBusy": "Stop playback or dictation first.",
   "uzWords": "signs",
+  "uzSource": "Recent recognized signs",
   "uzInstruction": "Show one sign, then move your hands out of frame for half a second. Check each word added automatically.",
   "uzInfo": "This experimental model may make mistakes. Choose a word to view the demonstration on SHAROIT PLYUS. Continuous translation is unavailable.",
   "uzRetry": "Retry",

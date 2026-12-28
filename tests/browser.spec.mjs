@@ -9,7 +9,19 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 test("video-only synthetic camera, real CPU tracking, pause, resume, revoke and release", async ({
   page,
 }) => {
+  const tasks = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith(".task")) tasks.push(path);
+  });
   await page.evaluate(() => {
+    window.uzslLoads = 0;
+    window.Worker = class extends Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (url === "/uzsl-worker.js") window.uzslLoads++;
+      }
+    };
     const get = navigator.mediaDevices.getUserMedia.bind(
       navigator.mediaDevices,
     );
@@ -39,6 +51,11 @@ test("video-only synthetic camera, real CPU tracking, pause, resume, revoke and 
   await expect(page.locator(".fps")).toHaveText(/[1-9]\d* FPS/, {
     timeout: 12000,
   });
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 45000,
+  });
+  expect(await page.evaluate(() => window.uzslLoads)).toBe(1);
+  expect(tasks).toEqual(["/vision/hands-1c454b1f.task"]);
   await page.evaluate(() => window.track.dispatchEvent(new Event("ended")));
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
   expect(await page.evaluate(() => window.track.readyState)).toBe("ended");

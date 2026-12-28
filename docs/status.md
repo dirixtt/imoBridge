@@ -21,3 +21,7 @@ Reconciled the public 20-title build with Git and removed the 35 temporary clips
 ## 2026-12-28 follow-up
 
 Moved the hand overlay out of the React update loop, preserved all recognition inputs and fixed fractional FPS readings under 2 FPS. Added two-hand and isolated rendering benchmarks. A loaded synthetic two-hand run reproduced 1 FPS. UI layout work fell, while two-hand analysis remained around 2.3 FPS with higher aggregate CPU on this host. See [camera results](camera-performance.md). Physical-device diagnosis and validation with unseen signers remain pending. No model or vocabulary changes.
+
+## 2026-12-28 • UzSL session update
+
+Separated two-hand tracking from personal pose recognition, retained ONNX across pauses and added the latest 12 source words alongside the editable draft. The synthetic regression test checks that delayed replies do not append text after resuming. It also checks source word order after editing and clearing. The model, thresholds and 20 supported signs are unchanged. [Camera measurements](camera-performance.md) show faster resume, mixed host performance and a remaining cold-start cost. Next, profile the first frame and steady-state hand tracking on the target laptop with a live call before choosing further optimizations.

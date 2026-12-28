@@ -8,6 +8,8 @@ The browser uses unmirrored MediaPipe landmarks on CPU. The display mirror does 
 
 The [versioned model contract](../packages/recognition/uzsl-model.json) contains the shape, label order, model digest, original dictionary paths, thresholds and timing. Deploy only the approved weights and inference runtime. The build takes a verified release/uzsl-v2.bin, a private training export or a pinned download from the Vercel site. Bootstrap a new digest on Vercel with the approved binary before a clean hosted rebuild. Keep model files out of Git. Never upload recordings, arrays or the complete dictionary.
 
+The local source strip shows up to 12 recently accepted labels in order. Typing or editing the draft does not rewrite those labels. Clearing the draft, switching modes or stopping the camera clears the strip. A result still in flight when the user pauses is ignored even after resuming. Speech remains manual. No language model infers missing words.
+
 ## Evidence and limits
 
 The training run used 35 dictionary demonstrations from [SHAROIT PLYUS](https://imo-ishora.uz/dictionary). There were 22 positive clips for 20 titles and 13 clips for the other class. All clips were used in fitting. Boundary shifts, time sampling changes and spatial augmentation do not increase signer count. The number of distinct signers is unknown. No validation set or independent test set exists. Similarity cutoffs are experimental training estimates. The network can memorize motions, reject unfamiliar signers or confuse everyday movements. It lacks face and body features, signer-specific calibration and continuous language modeling.

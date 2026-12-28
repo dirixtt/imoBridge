@@ -100,9 +100,36 @@ export function CameraPanel({
       cleanup();
     };
   }, []);
+  // A mode change replaces only the analysis worker. Keep the video track.
+  useEffect(() => {
+    const element = video.current;
+    if (!active || !element || !stream.current) return;
+    const draw = handOverlay();
+    const session = trackVideo(
+      element,
+      (frame) => {
+        draw(layer.current, frame.hands);
+        report((old) => summarize(old, frame));
+      },
+      (time, hands, aspect) => receiver.current?.(time, hands, aspect),
+      uzsl ? "uzsl" : "personal",
+    );
+    tracker.current = session;
+    return () => {
+      if (tracker.current === session) {
+        session.dispose();
+        tracker.current = null;
+      }
+    };
+  }, [active, uzsl]);
+  function changeMode(next: boolean) {
+    if (uzsl === next) return;
+    report(loading);
+    selectUzsl(next);
+  }
   useEffect(() => {
     tracker.current?.enable(state === "live" && !hidden);
-  }, [hidden, state]);
+  }, [hidden, state, uzsl]);
   async function start() {
     if (!window.isSecureContext) return stop("insecure");
     if (!navigator.mediaDevices?.getUserMedia) return stop("unsupported");
@@ -130,15 +157,6 @@ export function CameraPanel({
       element.srcObject = media;
       await element.play();
       if (id !== attempt.current) return;
-      const draw = handOverlay();
-      tracker.current = trackVideo(
-        element,
-        (frame) => {
-          draw(layer.current, frame.hands);
-          report((old) => summarize(old, frame));
-        },
-        (time, hands, aspect) => receiver.current?.(time, hands, aspect),
-      );
       setState("live");
     } catch (error) {
       if (id === attempt.current) stop(cameraError((error as Error).name));
@@ -181,7 +199,7 @@ export function CameraPanel({
             muted
             ref={video}
           />
-          {overlay && state === "live" && (
+          {overlay && state === "live" && metrics.status === "ready" && (
             <canvas
               ref={layer}
               className="overlay"
@@ -305,17 +323,14 @@ export function CameraPanel({
         <button
           className="uz-mode"
           aria-pressed={uzsl}
-          onClick={() => selectUzsl(true)}
+          onClick={() => changeMode(true)}
         >
           UzSL · Beta
         </button>
         <button
           className="uz-mode"
           aria-pressed={!uzsl}
-          onClick={() => {
-            tracker.current?.resolvePose(true);
-            selectUzsl(false);
-          }}
+          onClick={() => changeMode(false)}
         >
           {t.signs}
         </button>
@@ -323,6 +338,7 @@ export function CameraPanel({
       {uzsl && (
         <Uzsl
           t={t}
+          sessionOpen={active && metrics.status === "ready"}
           active={state === "live" && !hidden && metrics.status === "ready"}
           receiver={receiver}
           message={message}

@@ -52,6 +52,7 @@ export function trackVideo(
   video: HTMLVideoElement,
   report: (frame: Tracking) => void,
   observe?: (time: number, hands: Point[][], aspect: number) => void,
+  mode: "uzsl" | "personal" = "personal",
 ) {
   let worker: Worker | undefined,
     running = true,
@@ -202,7 +203,7 @@ export function trackVideo(
     }
   }
   try {
-    worker = new Worker("/vision/worker.js");
+    worker = new Worker("/vision/worker.js", { name: mode });
     worker.onerror = fail;
     watchdog = setTimeout(fail, 60000);
     worker.onmessage = ({ data }: { data: Reply }) => {

@@ -36,9 +36,24 @@ try {
     );
   await page.addInitScript(() => {
     window.times = [];
+    window.boot = {};
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (e.target.closest(".intro button")) window.epoch = performance.now();
+      },
+      true,
+    );
     window.Worker = class extends Worker {
       constructor(url, options) {
         super(url, options);
+        if (String(url).includes("/uzsl-worker.js")) {
+          window.loads = (window.loads || 0) + 1;
+          this.addEventListener("message", ({ data }) => {
+            if (data.ready)
+              window.boot.uzsl ??= performance.now() - window.epoch;
+          });
+        }
         if (String(url).includes("/vision/worker.js")) {
           let sent = 0,
             captured = 0,
@@ -53,8 +68,13 @@ try {
             send(data, ...rest);
           };
           this.addEventListener("message", ({ data }) => {
+            if (data.type === "ready")
+              window.boot.vision = performance.now() - window.epoch;
+            if (data.type === "result")
+              window.boot.first ??= performance.now() - window.epoch;
             if (data.type === "result")
               window.times.push({
+                compute: data.computeMs,
                 sent,
                 worker: performance.now() - sent,
                 prepare: sent - captured,
@@ -148,6 +168,34 @@ try {
     (s, [id, t]) => s + (before.has(id) ? Math.max(0, t - before.get(id)) : 0),
     0,
   );
+  const boot = await page.evaluate(() => window.boot);
+  const toggle = page.locator(".live-controls .primary");
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelector("[data-phase=off]"));
+  await page.evaluate(() => {
+    window.times = [];
+    document.querySelector(".live-controls .primary").addEventListener(
+      "click",
+      () => {
+        window.resumeStart = performance.now();
+      },
+      { once: true, capture: true },
+    );
+  });
+  await toggle.click();
+  await page.waitForFunction(
+    () =>
+      window.times.length > 0 &&
+      !!document.querySelector(
+        "[data-phase=ready],[data-phase=collecting],[data-phase=release]",
+      ),
+    undefined,
+    { timeout: 90000 },
+  );
+  const resumed = await page.evaluate(() => ({
+    resumeMs: Math.round(performance.now() - window.resumeStart),
+    loads: window.loads,
+  }));
   // Time a real 3-pass inference separately. No camera data enters this probe.
   await page.locator(".live-controls .secondary").click();
   const onnx = await page.evaluate(async (contract) => {
@@ -201,6 +249,11 @@ try {
       receivedFps: rate(stats.received),
       previewFps: rate(stats.preview),
       analysisFps: rate(rows.length),
+      visionReadyMs: Math.round(boot.vision),
+      firstResultMs: Math.round(boot.first),
+      uzslReadyMs: Math.round(boot.uzsl),
+      usableMs: Math.round(Math.max(boot.uzsl, boot.first)),
+      ...resumed,
       firstWorkerMs: +warmup.toFixed(2),
       both: rows.filter((r) => r.hands === 2).length,
       mainMsPerFrame: +(
@@ -212,6 +265,12 @@ try {
       total: rows.length,
       inputWidths: [...new Set(rows.map((r) => r.width))],
       prepareMs: quantiles(rows.map((r) => r.prepare)),
+      ...(rows.every((r) => Number.isFinite(r.compute))
+        ? {
+            computeMs: quantiles(rows.map((r) => r.compute)),
+            messagingMs: quantiles(rows.map((r) => r.worker - r.compute)),
+          }
+        : {}),
       workerMs: quantiles(rows.map((r) => r.worker)),
       // Includes any deliberate pacing when the worker beats the cap.
       dispatchGapMs:

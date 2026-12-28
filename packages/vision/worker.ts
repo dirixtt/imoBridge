@@ -6,32 +6,63 @@ declare const exports: typeof import("@mediapipe/tasks-vision");
 type Input = { frame: ImageBitmap; time: number; epoch: number };
 let recognizer: GestureRecognizer | undefined;
 let tracker: HandLandmarker;
+// Use the native file path to keep the model out of the graph's serialized options.
+function options(path: string) {
+  return {
+    baseOptions: { modelAssetPath: path, delegate: "CPU" as const },
+    numHands: 2,
+    runningMode: "VIDEO" as const,
+  };
+}
+
 async function start() {
   const files = await exports.FilesetResolver.forVisionTasks("/vision/wasm");
-  // GestureRecognizer already runs palm detection and the hand landmark network.
-  // Only load the standalone landmarker as a fallback.
+  const landmarks = "/vision/hands-1c454b1f.task";
+  const personal = self.name !== "uzsl";
   try {
-    recognizer = await exports.GestureRecognizer.createFromOptions(files, {
-      baseOptions: { modelAssetPath: "/vision/gesture.task", delegate: "CPU" },
-      numHands: 2,
-      runningMode: "VIDEO",
-    });
+    if (personal) {
+      recognizer = await exports.GestureRecognizer.createFromOptions(
+        files,
+        options("/vision/gesture.task"),
+      );
+    } else {
+      // Same two-hand networks as in personal mode. Skip the pose classifier.
+      tracker = await exports.HandLandmarker.createFromOptions(
+        files,
+        options(landmarks),
+      );
+    }
   } catch {
-    tracker = await exports.HandLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: "/vision/hand.task", delegate: "CPU" },
-      numHands: 2,
-      runningMode: "VIDEO",
-    });
+    if (!personal) {
+      recognizer = await exports.GestureRecognizer.createFromOptions(
+        files,
+        options("/vision/gesture.task"),
+      );
+    } else {
+      try {
+        tracker = await exports.HandLandmarker.createFromOptions(
+          files,
+          options(landmarks),
+        );
+      } catch {
+        tracker = await exports.HandLandmarker.createFromOptions(
+          files,
+          options("/vision/hand.task"),
+        );
+      }
+    }
   }
   postMessage({ type: "ready", gestures: Boolean(recognizer) });
 }
 onmessage = ({ data }: { data: Input }) => {
   try {
+    const started = performance.now();
     const recognized = recognizer?.recognizeForVideo(data.frame, data.time);
     const result = recognized ?? tracker.detectForVideo(data.frame, data.time);
     const categories = recognized?.gestures ?? [];
     postMessage({
       type: "result",
+      computeMs: performance.now() - started,
       epoch: data.epoch,
       hands: result.landmarks.map((points, index) => ({
         points,

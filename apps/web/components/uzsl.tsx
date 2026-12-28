@@ -1,6 +1,7 @@
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -31,19 +32,27 @@ type Phase =
 export function Uzsl({
   t,
   active,
+  sessionOpen,
   receiver,
   message,
   edit,
 }: {
   t: Words;
   active: boolean;
+  sessionOpen: boolean;
   receiver: RefObject<Observe | null>;
   message: string;
   edit: (s: string) => void;
 }) {
   const list = useRef<HTMLDialogElement>(null);
   const [phase, show] = useState<Phase>("loading");
-  const [last, setLast] = useState("");
+  const [words, setWords] = useState<string[]>([]);
+  // The source strip is scoped to this camera session and the current draft.
+  if (words.length && (!sessionOpen || !message.trim())) setWords([]);
+  const interrupt = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!active) interrupt.current?.();
+  }, [active]);
   const [retry, attempt] = useState(0);
   const add = useEffectEvent((word: string) => {
     if (!active || document.hidden || document.querySelector("dialog[open]"))
@@ -54,20 +63,22 @@ export function Uzsl({
       return;
     }
     edit(next);
-    setLast(word);
+    setWords((previous) => [...previous.slice(-11), word]);
     show("added");
   });
   useEffect(() => {
-    if (!active) return;
+    if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
     let worker: Worker | undefined,
       pending = false,
+      discard = false,
       stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     function stop() {
       stopped = true;
       clearTimeout(timer);
       receiver.current = null;
+      interrupt.current = null;
       worker?.terminate();
       gate.reset();
     }
@@ -79,7 +90,7 @@ export function Uzsl({
     }
     function begin() {
       show("loading");
-      setLast("");
+
       try {
         worker = new Worker("/uzsl-worker.js");
         timer = setTimeout(fail, 90000);
@@ -93,6 +104,13 @@ export function Uzsl({
           clearTimeout(timer);
           if (data.ready) {
             show("ready");
+            // Retain the loaded model on pause, never a partial gesture or an
+            // outstanding prediction. Drain a stale reply before new inference.
+            interrupt.current = () => {
+              gate.reset();
+              if (pending) discard = true;
+              show("ready");
+            };
             receiver.current = (time, hands, aspect) => {
               if (document.hidden || document.querySelector("dialog[open]")) {
                 gate.reset();
@@ -115,6 +133,10 @@ export function Uzsl({
             };
           } else if (pending && data.outputs) {
             pending = false;
+            if (discard) {
+              discard = false;
+              return;
+            }
             const word = agreedLabel(data.outputs, contract);
             if (word && !document.querySelector("dialog[open]")) add(word);
             else show("unknown");
@@ -127,7 +149,7 @@ export function Uzsl({
     }
     begin();
     return stop;
-  }, [active, receiver, retry]);
+  }, [sessionOpen, receiver, retry]);
 
   return (
     <div className="uzsl">
@@ -137,8 +159,8 @@ export function Uzsl({
         </span>
         <div className="pose-info" role="status">
           <h2>
-            {active && phase === "added" ? (
-              <span lang="uz">{last}</span>
+            {active && phase === "added" && words.length ? (
+              <span lang="uz">{words.at(-1)}</span>
             ) : (
               "UzSL · Beta"
             )}
@@ -160,6 +182,16 @@ export function Uzsl({
           {contract.labels.length - 1} {t.uzWords}
         </button>
       </div>
+      {words.length > 0 && (
+        <div className="uz-source">
+          <span>{t.uzSource}</span>
+          <ol lang="uz">
+            {words.map((word, i) => (
+              <li key={i}>{word}</li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div className="uz-instructions">
         {t.uzInstruction}
         {active && phase === "failure" && (

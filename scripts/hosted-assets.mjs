@@ -15,6 +15,7 @@ const assets = [
   "uzsl/ort-wasm-simd-threaded.wasm",
   "microphone.js",
   "vision/gesture.task",
+  "vision/hands-1c454b1f.task",
   "vision/worker.js",
   ...["internal", "module_internal", "nosimd_internal"].flatMap((type) =>
     ["js", "wasm"].map((ext) => "vision/wasm/vision_wasm_" + type + "." + ext),
