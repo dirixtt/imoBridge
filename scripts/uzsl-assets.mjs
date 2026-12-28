@@ -4,11 +4,18 @@ import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const dir = "apps/web/public/uzsl";
-const { sha256 } = JSON.parse(
+const baseline = JSON.parse(
   await readFile("packages/recognition/uzsl-model.json", "utf8"),
 );
-if (!/^[a-f0-9]{64}$/.test(sha256))
-  throw Error("Unexpected UzSL model identifier");
+const context = JSON.parse(
+  await readFile("packages/recognition/uzsl-context.json", "utf8"),
+);
+if (
+  !context.manualOnly ||
+  JSON.stringify(context.labels) !== JSON.stringify(baseline.labels) ||
+  JSON.stringify(context.paths) !== JSON.stringify(baseline.paths)
+)
+  throw Error("Context model contract mismatch");
 await mkdir(dir, { recursive: true });
 for (const asset of [
   "ort.wasm.min.js",
@@ -20,36 +27,47 @@ for (const asset of [
     dir + "/" + asset,
   );
 }
-const file = dir + "/" + sha256 + ".onnx";
-// Seed a release from the approved binary. Future Git builds use the same
-// content-addressed artifact from production and verify it before serving.
-const local = [
-  "release/uzsl-v2.bin",
-  "private/uzsl-v2/model/uzsl-v2.onnx",
-  file,
-].find(existsSync);
-try {
-  const bytes = local
-    ? await readFile(local)
-    : execFileSync(
-        "curl",
-        [
-          "-q",
-          "-fsS",
-          "--retry",
-          "2",
-          "--max-time",
-          "25",
-          "--max-filesize",
-          "1000000",
-          "https://imobridge.vercel.app/uzsl/" + sha256 + ".onnx",
-        ],
-        { maxBuffer: 1000000 },
-      );
-  if (createHash("sha256").update(bytes).digest("hex") !== sha256)
-    throw Error("UzSL digest mismatch");
-  await writeFile(file, bytes);
-} catch (error) {
-  if (process.env.VERCEL || local) throw error;
-  console.warn("UzSL model unavailable. Retry npm run assets when online.");
+for (const [sha256, release, training] of [
+  [
+    baseline.sha256,
+    "release/uzsl-v2.bin",
+    "private/uzsl-v2/model/uzsl-v2.onnx",
+  ],
+  [
+    context.sha256,
+    "release/uzsl-context.bin",
+    "private/uzsl-context/context.onnx",
+  ],
+]) {
+  if (!/^[a-f0-9]{64}$/.test(sha256))
+    throw Error("Unexpected UzSL model identifier");
+  const file = dir + "/" + sha256 + ".onnx";
+  // Seed a release from the approved binary. Future Git builds use the same
+  // content-addressed artifact from production and verify it before serving.
+  const local = [release, training, file].find(existsSync);
+  try {
+    const bytes = local
+      ? await readFile(local)
+      : execFileSync(
+          "curl",
+          [
+            "-q",
+            "-fsS",
+            "--retry",
+            "2",
+            "--max-time",
+            "25",
+            "--max-filesize",
+            "1000000",
+            "https://imobridge.vercel.app/uzsl/" + sha256 + ".onnx",
+          ],
+          { maxBuffer: 1000000 },
+        );
+    if (createHash("sha256").update(bytes).digest("hex") !== sha256)
+      throw Error("UzSL digest mismatch");
+    await writeFile(file, bytes);
+  } catch (error) {
+    if (process.env.VERCEL || local) throw error;
+    console.warn("UzSL model unavailable. Retry npm run assets when online.");
+  }
 }

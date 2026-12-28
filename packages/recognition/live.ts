@@ -3,6 +3,7 @@ import { pilotWidth } from "./pilot.ts";
 
 export type Policy = {
   labels: string[];
+  manualOnly?: boolean;
   similarity: number[];
   confidence: number;
   stable: number;
@@ -114,7 +115,8 @@ export function resolveTitle(
   }
   const title = policy.labels[winner];
   if (!title || strong < 2) return null;
-  if (!reviewOnly && strong === policy.stable) return { word: title };
+  if (!policy.manualOnly && !reviewOnly && strong === policy.stable)
+    return { word: title };
   return { suggestion: title };
 }
 

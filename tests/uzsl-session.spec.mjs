@@ -26,6 +26,7 @@ async function injectWorkers(page) {
       }
       postMessage({ frame, epoch, load, samples }) {
         if (load) {
+          state.version = load.version;
           this.labels = load.labels;
           state.loads++;
           this.reply({ ready: true });
@@ -44,7 +45,16 @@ async function injectWorkers(page) {
               points: Array.from({ length: 21 }, () => ({ x, y: 0.5, z: 0 })),
             });
           }
-          this.reply({ type: "result", epoch, hands, poses: [] });
+          const anchors = state.anchored
+            ? [
+                [0.5, 0.2],
+                [0.48, 0.25],
+                [0.52, 0.25],
+                [0.65, 0.4],
+                [0.35, 0.4],
+              ].map(([x, y]) => ({ x, y, visibility: 1 }))
+            : undefined;
+          this.reply({ type: "result", epoch, hands, poses: [], anchors });
           return;
         }
         const outputs = samples.map(() => ({
@@ -256,5 +266,52 @@ test("a slow preview cannot overwrite the final decision or swallow its frames",
   });
   await expect(page.locator(".entry textarea")).toHaveValue("Yordam");
   await expect(page.locator(".uz-scores li").first()).toContainText("Yordam");
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("synthetic context requires framing and explicit acceptance even for a unanimous vote", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  const option = page.locator(".context-controls input"),
+    draft = page.locator(".entry textarea");
+  await option.check();
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=framing]")).toBeVisible({
+    timeout: 30000,
+  });
+  expect(
+    await page.evaluate(() => [window.fixture.mode, window.fixture.version]),
+  ).toEqual(["context", "uzsl-context-v1"]);
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      replies: 1,
+      anchored: true,
+      frames: 20,
+      id: 2,
+    }),
+  );
+  await expect(page.locator("[data-phase=suggestion]")).toBeVisible({
+    timeout: 30000,
+  });
+  await expect(draft).toHaveValue("");
+  await expect(page.locator(".uz-review strong")).toHaveText("Rahmat");
+  await page.locator(".uz-review .primary").click();
+  await expect(draft).toHaveValue("Rahmat");
+  await page.evaluate(() => Object.assign(window.fixture, { hold: true }));
+  await expect(page.locator("[data-phase=collecting]")).toBeVisible();
+  await page.evaluate(() => (window.fixture.anchored = false));
+  await expect(page.locator("[data-phase=framing]")).toBeVisible();
+  await expect(page.locator(".uz-scores li")).toHaveCount(0);
+  await option.uncheck();
+  await expect
+    .poll(() => page.evaluate(() => window.fixture.version))
+    .toBe("uzsl-v2");
+  await expect(draft).toHaveValue("Rahmat");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBe(true);
   await page.locator(".live-controls .secondary").click();
 });

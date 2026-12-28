@@ -7,7 +7,12 @@ const out = "apps/hosted/out";
 const { sha256 } = JSON.parse(
   await readFile("packages/recognition/uzsl-model.json", "utf8"),
 );
+const { sha256: contextHash } = JSON.parse(
+  await readFile("packages/recognition/uzsl-context.json", "utf8"),
+);
 const assets = [
+  "uzsl/" + contextHash + ".onnx",
+  "vision/pose-59929e1d.task",
   "uzsl-worker.js",
   "uzsl/" + sha256 + ".onnx",
   "uzsl/ort.wasm.min.js",
@@ -34,7 +39,7 @@ const notices = [
   "Experimental imoBridge UzSL model. Training source: SHAROIT PLYUS, https://imo-ishora.uz/dictionary. No dictionary recordings included.",
   "ONNX Runtime Web 1.23.2",
   await readFile("docs/onnxruntime-license.txt", "utf8"),
-  "Google MediaPipe Tasks Vision and Gesture Recognizer float16 v1, vosk-browser by Ciaran O'Reilly and Vosk small uz-0.22, ru-0.22 and en-us-0.15 by Alpha Cephei use Apache 2.0. The Vosk archives have been repacked and the worker scripts extracted or bundled for local browser use.",
+  "Google MediaPipe Tasks Vision, Pose Landmarker Lite float16 v1 and Gesture Recognizer float16 v1, vosk-browser by Ciaran O'Reilly and Vosk small uz-0.22, ru-0.22 and en-us-0.15 by Alpha Cephei use Apache 2.0. The Vosk archives have been repacked and the worker scripts extracted or bundled for local browser use.",
   "https://github.com/dirixtt/imoBridge/blob/main/docs/third-party-licenses.md",
   await readFile("docs/Apache-2.0.txt", "utf8"),
 ];

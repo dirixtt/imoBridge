@@ -1,3 +1,4 @@
+import type { Anchor } from "../recognition/context";
 import { PoseGate, type PoseState } from "../recognition/poses.ts";
 import type { Point, Prediction } from "../recognition";
 import { HandSequence, type Detection } from "./sequence.ts";
@@ -42,6 +43,7 @@ export type Tracking = {
     timing?: { prepareMs: number; computeMs: number };
   };
   hands: (Point[] | null)[];
+  anchors?: Anchor[];
   pose?: PoseState;
   status: "loading" | "ready" | "failure";
 };
@@ -51,6 +53,7 @@ type Reply =
   | { type: "failure" }
   | {
       type: "result";
+      anchors?: Anchor[];
       computeMs?: number;
       hands: Detection[];
       poses: Prediction[];
@@ -59,8 +62,13 @@ type Reply =
 export function trackVideo(
   video: HTMLVideoElement,
   report: (frame: Tracking) => void,
-  observe?: (time: number, hands: Point[][], aspect: number) => void,
-  mode: "uzsl" | "personal" = "personal",
+  observe?: (
+    time: number,
+    hands: Point[][],
+    aspect: number,
+    anchors?: Anchor[],
+  ) => void,
+  mode: "uzsl" | "context" | "personal" = "personal",
 ) {
   let worker: Worker | undefined,
     running = true,
@@ -265,7 +273,7 @@ export function trackVideo(
       if (data.type === "failure") return fail();
       if (data.type === "ready") {
         direct =
-          mode === "uzsl" &&
+          mode !== "personal" &&
           data.videoFrame === true &&
           typeof VideoFrame === "function";
         ready = true;
@@ -310,10 +318,12 @@ export function trackVideo(
         captured,
         data.hands.map((d) => d.points),
         video.videoWidth / video.videoHeight,
+        data.anchors,
       );
       current = {
         ...current,
         hands: sequence.push(captured, data.hands),
+        anchors: data.anchors,
         pose: gate?.push(captured, data.poses),
       };
       report(current);

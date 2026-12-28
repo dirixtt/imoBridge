@@ -1,11 +1,31 @@
 import type {
   GestureRecognizer,
   HandLandmarker,
+  PoseLandmarker,
 } from "@mediapipe/tasks-vision";
 declare const exports: typeof import("@mediapipe/tasks-vision");
 type Input = { frame: ImageBitmap | VideoFrame; time: number; epoch: number };
 let recognizer: GestureRecognizer | undefined;
 let tracker: HandLandmarker;
+let body: PoseLandmarker | undefined;
+let lastBody = -Infinity,
+  bodyEpoch = -1;
+let anchors: { x: number; y: number; visibility: number }[] = [];
+function locate({ time, epoch, frame }: Input) {
+  if (!body) return;
+  if (bodyEpoch !== epoch || time - lastBody >= 250) {
+    const person = body.detectForVideo(frame, time).landmarks[0];
+    anchors = person
+      ? [0, 9, 10, 11, 12].map((i) => {
+          const { x, y, visibility } = person[i];
+          return { x, y, visibility };
+        })
+      : [];
+    bodyEpoch = epoch;
+    lastBody = time;
+  }
+  return anchors;
+}
 // Use the native file path to keep the model out of the graph's serialized options.
 function options(path: string) {
   return {
@@ -18,7 +38,19 @@ function options(path: string) {
 async function start() {
   const files = await exports.FilesetResolver.forVisionTasks("/vision/wasm");
   const landmarks = "/vision/hands-1c454b1f.task";
-  const personal = self.name !== "uzsl";
+  const contextual = self.name === "context";
+  const personal = !contextual && self.name !== "uzsl";
+  if (contextual) {
+    body = await exports.PoseLandmarker.createFromOptions(files, {
+      baseOptions: {
+        modelAssetPath: "/vision/pose-59929e1d.task",
+        delegate: "CPU",
+      },
+      runningMode: "VIDEO",
+      numPoses: 1,
+      outputSegmentationMasks: false,
+    });
+  }
   try {
     if (personal) {
       recognizer = await exports.GestureRecognizer.createFromOptions(
@@ -33,6 +65,7 @@ async function start() {
       );
     }
   } catch {
+    if (contextual) throw Error("Hand tracker unavailable");
     if (!personal) {
       recognizer = await exports.GestureRecognizer.createFromOptions(
         files,
@@ -66,6 +99,7 @@ onmessage = ({ data }: { data: Input }) => {
     const categories = recognized?.gestures ?? [];
     postMessage({
       type: "result",
+      anchors: locate(data),
       computeMs: performance.now() - started,
       epoch: data.epoch,
       hands: result.landmarks.map((points, index) => ({

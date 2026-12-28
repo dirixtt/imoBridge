@@ -22,7 +22,7 @@ import { handOverlay } from "@bridge/vision/overlay";
 import type { Words } from "@/locales";
 import { HandArt } from "./hand";
 
-type Summary = Omit<Tracking, "hands"> & { count: number };
+type Summary = Omit<Tracking, "hands" | "anchors"> & { count: number };
 const loading: Summary = { fps: null, count: 0, status: "loading" };
 
 function summarize(old: Summary, frame: Tracking): Summary {
@@ -58,6 +58,7 @@ export function CameraPanel({
   const layer = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<ReturnType<typeof trackVideo> | null>(null);
+  const [contextual, setContextual] = useState(false);
   const [uzsl, selectUzsl] = useState(true);
   const receiver = useRef<Observe | null>(null);
   const attempt = useRef(0);
@@ -108,11 +109,12 @@ export function CameraPanel({
     const session = trackVideo(
       element,
       (frame) => {
-        draw(layer.current, frame.hands);
+        draw(layer.current, frame.hands, frame.anchors);
         report((old) => summarize(old, frame));
       },
-      (time, hands, aspect) => receiver.current?.(time, hands, aspect),
-      uzsl ? "uzsl" : "personal",
+      (time, hands, aspect, anchors) =>
+        receiver.current?.(time, hands, aspect, anchors),
+      uzsl ? (contextual ? "context" : "uzsl") : "personal",
     );
     tracker.current = session;
     return () => {
@@ -121,15 +123,16 @@ export function CameraPanel({
         tracker.current = null;
       }
     };
-  }, [active, uzsl]);
+  }, [active, uzsl, contextual]);
   function changeMode(next: boolean) {
     if (uzsl === next) return;
     report(loading);
+    setContextual(false);
     selectUzsl(next);
   }
   useEffect(() => {
     tracker.current?.enable(state === "live" && !hidden);
-  }, [hidden, state, uzsl]);
+  }, [hidden, state, uzsl, contextual]);
   async function start() {
     if (!window.isSecureContext) return stop("insecure");
     if (!navigator.mediaDevices?.getUserMedia) return stop("unsupported");
@@ -312,7 +315,7 @@ export function CameraPanel({
           onClick={() => setOverlay(!overlay)}
         >
           <ScanLine size={18} />
-          {t.overlay}
+          {contextual ? t.contextOverlay : t.overlay}
           <i />
         </button>
         <button
@@ -342,14 +345,32 @@ export function CameraPanel({
         </button>
       </div>
       {uzsl && (
-        <Uzsl
-          t={t}
-          sessionOpen={active && metrics.status === "ready"}
-          active={state === "live" && !hidden && metrics.status === "ready"}
-          receiver={receiver}
-          message={message}
-          edit={edit}
-        />
+        <>
+          <div className="context-controls">
+            <label>
+              <input
+                type="checkbox"
+                checked={contextual}
+                onChange={(e) => {
+                  report(loading);
+                  setContextual(e.target.checked);
+                }}
+              />
+              {t.contextTitle}
+            </label>
+            <p>{contextual ? t.contextOn : t.contextOff}</p>
+          </div>
+          <Uzsl
+            key={String(contextual)}
+            contextual={contextual}
+            t={t}
+            sessionOpen={active && metrics.status === "ready"}
+            active={state === "live" && !hidden && metrics.status === "ready"}
+            receiver={receiver}
+            message={message}
+            edit={edit}
+          />
+        </>
       )}
       <Gestures
         personal={!uzsl}

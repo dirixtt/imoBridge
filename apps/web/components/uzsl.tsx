@@ -17,12 +17,20 @@ import {
   packHands,
   type Output,
 } from "@bridge/recognition/live";
-import contract from "@bridge/recognition/uzsl-model.json";
+import { packContext, type Anchor } from "@bridge/recognition/context";
+import contextModel from "@bridge/recognition/uzsl-context.json";
+import baseline from "@bridge/recognition/uzsl-model.json";
 import type { Point } from "@bridge/recognition";
 import type { Words } from "@/locales";
 
-export type Observe = (time: number, hands: Point[][], aspect: number) => void;
+export type Observe = (
+  time: number,
+  hands: Point[][],
+  aspect: number,
+  anchors?: Anchor[],
+) => void;
 type Phase =
+  | "framing"
   | "loading"
   | "failure"
   | "ready"
@@ -40,6 +48,7 @@ type Scores = { live: boolean; items: Candidate[] };
 type Final = Extract<Segment, { samples: Float32Array[] }>;
 
 function ScorePanel({
+  contextual,
   t,
   scores,
   phase,
@@ -47,6 +56,7 @@ function ScorePanel({
   t: Words;
   scores: Scores | null;
   phase: Phase;
+  contextual: boolean;
 }) {
   const items = scores?.items ?? [];
   const live = scores?.live;
@@ -67,7 +77,7 @@ function ScorePanel({
             {items.map(({ id, score }) => (
               <li key={id}>
                 <span lang={id ? "uz" : undefined}>
-                  {id ? contract.labels[id] : t.uzOther}
+                  {id ? baseline.labels[id] : t.uzOther}
                 </span>
                 <b>
                   {score < 0.005
@@ -88,7 +98,9 @@ function ScorePanel({
               ? t.uzslStatus.short
               : phase === "unknown"
                 ? t.uzUnverified
-                : t.uzScoreHint}
+                : contextual
+                  ? t.contextScore
+                  : t.uzScoreHint}
           </p>
         </>
       ) : (
@@ -105,6 +117,7 @@ function ScorePanel({
 }
 
 export function Uzsl({
+  contextual,
   t,
   active,
   sessionOpen,
@@ -113,12 +126,14 @@ export function Uzsl({
   edit,
 }: {
   t: Words;
+  contextual: boolean;
   active: boolean;
   sessionOpen: boolean;
   receiver: RefObject<Observe | null>;
   message: string;
   edit: (s: string) => void;
 }) {
+  const contract = contextual ? contextModel : baseline;
   const list = useRef<HTMLDialogElement>(null);
   const [phase, show] = useState<Phase>("loading");
   const [scores, setScores] = useState<Scores | null>(null);
@@ -159,6 +174,7 @@ export function Uzsl({
       deferred: Final | null = null,
       reviewOnly = false,
       discard = false,
+      missing = false,
       stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     function stop() {
@@ -229,6 +245,7 @@ export function Uzsl({
             // Retain the loaded model on pause, never a partial gesture or an
             // outstanding prediction. Drain a stale reply before new inference.
             interrupt.current = () => {
+              missing = false;
               gate.reset();
               if (pending) discard = true;
               deferred = null;
@@ -240,13 +257,28 @@ export function Uzsl({
               if (pending !== "final" && !deferred && !document.hidden)
                 handle(gate.complete());
             };
-            receiver.current = (time, hands, aspect) => {
+            receiver.current = (time, hands, aspect, anchors) => {
               if (document.hidden || document.querySelector("dialog[open]")) {
                 interrupt.current?.();
                 return;
               }
               if (stopped || pending === "final" || deferred) return;
-              handle(gate.push(time, packHands(hands, aspect)));
+              const row = contextual
+                ? packContext(hands, aspect, anchors)
+                : packHands(hands, aspect);
+              if (!row) {
+                if (missing) return;
+                // Lost references cannot serve as the neutral end of a sign.
+                interrupt.current?.();
+                missing = true;
+                show("framing");
+                return;
+              }
+              if (missing) {
+                missing = false;
+                show("ready");
+              }
+              handle(gate.push(time, row));
               if (!pending) {
                 const prefix = gate.preview(time);
                 if (prefix) send([prefix], "preview");
@@ -290,11 +322,18 @@ export function Uzsl({
     }
     begin();
     return stop;
-  }, [sessionOpen, receiver, retry]);
+  }, [sessionOpen, receiver, retry, contract, contextual]);
 
   return (
     <>
-      {active && <ScorePanel t={t} phase={phase} scores={scores} />}
+      {active && (
+        <ScorePanel
+          contextual={contextual}
+          t={t}
+          phase={phase}
+          scores={scores}
+        />
+      )}
       <div className="uzsl">
         <div className="prediction flex items-center">
           <span className="tile">
@@ -304,6 +343,8 @@ export function Uzsl({
             <h2>
               {active && phase === "added" && words.length ? (
                 <span lang="uz">{words.at(-1)}</span>
+              ) : contextual ? (
+                t.contextTitle
               ) : (
                 "UzSL · Beta"
               )}

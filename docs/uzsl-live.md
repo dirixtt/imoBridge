@@ -2,6 +2,8 @@
 
 This mode is a research preview. It attempts one dictionary title per movement, preserves editable text and never triggers speech. Keep hands out of view briefly between signs. Use the list under the camera for the 20 exact labels and demonstration links. Salomlashish is the dictionary title. It has no automatic mapping to the phrase Salom.
 
+The optional [face and shoulders model](uzsl-context.md) has a separate contract and always requires confirmation. The remaining sections describe the default hand model.
+
 ## Runtime
 
 The browser uses unmirrored MediaPipe landmarks on CPU. The display mirror does not change input. Pack xy in increasing wrist x order on a 16:9 padded canvas and set one presence bit per slot. Sample at up to 8 Hz. Missing hands are zero. A 375 ms absence ends a segment. The finish button checks a gesture while hands are still visible. After that button, a movement over 12 seconds or a gap over 1100 ms during a sign, both hands must leave the frame before another sign starts. A restart button also clears a blocked segment after an interruption or timeout. Motion across at least three intervals is required. A dedicated ONNX Runtime Web WASM worker checks the model digest.

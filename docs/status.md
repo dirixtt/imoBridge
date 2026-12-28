@@ -39,3 +39,7 @@ Added live and final top-three scores, manual title selection on eligible reject
 ## 2026-12-28 • Camera preparation and hand tracking
 
 Added native frame transfer for supported UzSL cameras and separate preparation and tracking timings below 8 analysis FPS. [Four synthetic 480p runs](camera-performance.md) averaged 4.67 → 5.17 analysis FPS. The 10–15 FPS target remains open. Next, profile MediaPipe under sustained one- and two-hand movement and test on a physical Windows laptop. Model, title list, thresholds and personal shortcuts are unchanged.
+
+## 2026-12-28 • Face and shoulder experiment
+
+Added the [optional context model](uzsl-context.md) for the same 20 SHAROIT PLYUS titles. It always requires explicit approval. On two simulated ±15° roll transformations of the fitted clips, correct matches went from 18/22 to 22/22 per direction. No unseen-signer evidence yet. Next, compare both modes on authorized phone recordings by new signers with per-title recall, distractors and FPS under the same conditions.

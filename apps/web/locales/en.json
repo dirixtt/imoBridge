@@ -168,7 +168,13 @@
   "uzInfo": "This experimental model may make mistakes. Choose a word to view the demonstration on SHAROIT PLYUS. Continuous translation is unavailable.",
   "uzRetry": "Retry",
   "dSupported": "UzSL · Experimental",
+  "contextTitle": "Face and shoulders · test",
+  "contextOverlay": "Points",
+  "contextOff": "Use hand positions relative to the face and shoulders. Processed on this device without recording. FPS may decrease.",
+  "contextOn": "Keep your face and both shoulders visible. Green dots mark reference points. Confirm the word manually.",
+  "contextScore": "Scores can be wrong. Confirm a word to insert it.",
   "uzslStatus": {
+    "framing": "Move back until your face and both shoulders are visible.",
     "loading": "Loading UzSL model…",
     "failure": "Model unavailable. Check your connection.",
     "ready": "Ready. Show one sign.",

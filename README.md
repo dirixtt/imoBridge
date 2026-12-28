@@ -8,6 +8,8 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 2. Close the list, select **UzSL · Beta**, start the camera and wait for the ready message. Show one complete movement at a natural pace, then move both hands out of view for about half a second. If a hand stays visible, choose **Ishorani yakunlash** to check the sign now.
 3. A stable match adds one Uzbek dictionary title to the editable message. Compare the latest 12 recognized signs below the camera with your draft, edit it or undo mistakes. Clearing the draft, switching modes or stopping the camera clears the source strip. A possible dictionary match waits for **Matnga qo‘shish** or **O‘tkazib yuborish**. Without confirmation it leaves the text unchanged. Move your hands out of view between signs, including intentional repeats. Speech always requires a separate action.
 
+For the opt-in **Yuz va yelka · sinov** model, keep your face and shoulders in frame. Five green reference points locate the hands relative to the signer. Confirm a suggestion to insert it. This mode uses additional CPU and may reduce FPS. Uncheck it for the original hand model. See [context model and evidence](docs/uzsl-context.md).
+
 The panel below the video shows three live estimates and a final ranking including the other class. Scores can be high even for a rejected motion. Choose a word manually when offered. A manual pick edits the draft without changing the recognized word history.
 
 If signing feels slow, compare input, preview and analysis FPS under the camera. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.

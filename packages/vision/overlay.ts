@@ -1,3 +1,4 @@
+import type { Anchor } from "../recognition/context";
 import type { Point } from "../recognition";
 
 type Hands = (Point[] | null)[];
@@ -33,21 +34,39 @@ export function changed(previous: Hands, hands: Hands) {
 export function handOverlay() {
   let target: HTMLCanvasElement | null = null;
   let drawn: Hands = [];
-  return (canvas: HTMLCanvasElement | null, hands: Hands) => {
+  let prior: Anchor[] | undefined;
+  return (
+    canvas: HTMLCanvasElement | null,
+    hands: Hands,
+    anchors?: Anchor[],
+  ) => {
     if (!canvas) {
       target = null;
       drawn = [];
       return;
     }
-    if (target === canvas && !changed(drawn, hands)) return;
+    if (target === canvas && prior === anchors && !changed(drawn, hands))
+      return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     target = canvas;
+    prior = anchors;
     drawn = hands;
     const { width, height } = canvas;
     ctx.clearRect(0, 0, width, height);
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
+    if (anchors?.length === 5) {
+      ctx.fillStyle = "#64ffbb";
+      ctx.strokeStyle = "#124f49";
+      for (const { x, y, visibility } of anchors) {
+        if (visibility < 0.5) continue;
+        ctx.beginPath();
+        ctx.arc(x * width, y * height, 4.5, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     hands.forEach((hand, i) => {
       if (!hand) return;
       ctx.strokeStyle = i === 0 ? "#29e7fe" : "#ffcc55";

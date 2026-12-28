@@ -40,3 +40,9 @@ Python 3.12 and NumPy 2.3.5 (BSD), MediaPipe 0.10.33 (Apache-2.0), PyTorch 2.8.0
 ## Live experimental model
 
 UzSL v2 is an independent imoBridge ONNX model trained from selected [SHAROIT PLYUS dictionary](https://imo-ishora.uz/dictionary) demonstrations. The project owner confirmed training permission and permission to distribute the trained model to Vercel visitors. The site includes the approved model and links back to the demonstrations. No grant for others to copy the videos, redistribute datasets or use the publisher's branding is implied. No upstream UzSLR checkpoint is distributed. ONNX Runtime Web 1.23.2 is used at runtime under the [Microsoft MIT license](onnxruntime-license.txt).
+
+## Face and shoulder references
+
+The additional opt-in model uses the same authorized SHAROIT PLYUS inventory and Vercel distribution scope as v2. It is trained locally from scratch. Only classifier weights and the contract are released, with dictionary attribution. The five landmarks used for normalization are transient and no face template is created.
+
+Google [MediaPipe Pose Landmarker Lite](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite), [float16 v1 task](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task). The LiteRT community model metadata lists Apache-2.0. The hosted demo includes Google's unmodified task archive and the Apache license. SHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`.
