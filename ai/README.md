@@ -1,6 +1,6 @@
 # AI component · admission checklist
 
-No UzSL recognition weights or participant data are shipped. The UzSL adapter in packages/recognition/index.ts always abstains. The [static shortcut classifier](../docs/gestures.md) runs independently and has no verified linguistic mappings.
+The [UzSL Beta](../docs/uzsl-live.md) adapter uses the v2 weights from Vercel. The fallback in packages/recognition/index.ts abstains. The [static shortcut classifier](../docs/gestures.md) runs independently and has no verified linguistic mappings.
 
 The [private pilot](../docs/training-pilot.md) uses an independent hand-based network with a [1, 24, 2, 43] input. It is incompatible with the upstream [1, 32, 708] UzSLR contract. Keep it outside the public web assets. The following admission checks apply before a live release.
 

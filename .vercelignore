@@ -27,3 +27,4 @@ ai
 test-results
 playwright-report
 tests
+**/public/uzsl

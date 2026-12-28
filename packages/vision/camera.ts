@@ -46,6 +46,7 @@ type Reply =
 export function trackVideo(
   video: HTMLVideoElement,
   report: (frame: Tracking) => void,
+  observe?: (time: number, hands: Point[][], aspect: number) => void,
 ) {
   let worker: Worker | undefined,
     running = true,
@@ -136,6 +137,11 @@ export function trackVideo(
       busy = false;
       if (data.type !== "result" || data.epoch !== epoch) return;
       const end = performance.now();
+      observe?.(
+        lastCapture,
+        data.hands.map((d) => d.points),
+        video.videoWidth / video.videoHeight,
+      );
       completions.push(end);
       while (completions.length > 2 && completions[1] < end - 1500)
         completions.shift();

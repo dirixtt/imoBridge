@@ -76,3 +76,4 @@ installTask(
   "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
 );
 await import("./speech-models.mjs");
+await import("./uzsl-assets.mjs");

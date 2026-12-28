@@ -1,10 +1,18 @@
 # imoBridge · Web + AI
 
-An independent, non-commercial accessibility prototype for Uzbekistan. The browser can transcribe speech locally in Uzbek, Russian or English, recognize seven hand poses, edit text and route a test tone, local recording or optional confirmed Azure speech. **UzSL sign recognition is unavailable.** “Model yuklanmagan” refers to the sign classifier. The hand illustration on the idle screen is static. Never rely on this prototype as an interpreter.
+An independent, non-commercial accessibility prototype for Uzbekistan. The browser can transcribe speech locally in Uzbek, Russian or English, recognize seven hand poses, edit text and route a test tone, local recording or optional confirmed Azure speech. **UzSL Beta** recognizes isolated signs experimentally. It can miss or confuse movements. The hand illustration on the idle screen is static. Never rely on this prototype as an interpreter.
+
+## [Test UzSL Beta](https://imobridge.vercel.app)
+
+1. Open **20 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
+2. Close the list, select **UzSL · Beta**, start the camera and wait for the ready message. Show one complete movement at a natural pace, then move both hands out of view for about half a second.
+3. A stable match adds one Uzbek dictionary title to the editable message. Review it and undo mistakes. An uncertain result leaves the text unchanged. Move your hands out of view between signs, including intentional repeats. Speech always requires a separate action.
+
+See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
 
 ## Offline training experiment
 
-The [training protocol](docs/training-pilot.md) describes an experimental CPU pipeline for isolated gestures. It requires separately authorized data. No training clips or trained sign classifier are included. Starting the app does not download training media or collect examples.
+The [training protocol](docs/training-pilot.md) describes an experimental CPU pipeline for isolated gestures. It requires separately authorized data. The public model is downloaded separately and verified by SHA-256. Training recordings are excluded. Starting the app does not download training media or collect examples.
 
 ## Clean Windows setup
 
@@ -26,17 +34,17 @@ Open http://127.0.0.1:3000 in the same computer's browser. Keep that terminal op
 
 ## SHAROIT PLYUS dictionary
 
-Choose **Lug‘at** in the header. Search in Uzbek, Russian or English and select a category. Open a result and press **Ishorani ko‘rish** for a muted online demonstration. The **SHAROIT PLYUS** link opens the original page. **Matnga qo‘shish** appends the Uzbek title after review. The camera does not recognize these signs yet.
+Choose **Lug‘at** in the header. Search in Uzbek, Russian or English and select a category. Open a result and press **Ishorani ko‘rish** for a muted online demonstration. The **SHAROIT PLYUS** link opens the original page. **Matnga qo‘shish** appends the Uzbek title after review. The 20 experimental titles are marked in the local catalog.
 
 The catalog and videos are excluded from Git. With permission from [SHAROIT PLYUS](https://imo-ishora.uz/dictionary), run `npm run dictionary` and restart the app to enable local title search. Playing a demonstration contacts the publisher. Read the [usage and privacy notes](docs/sharoit-plyus.md).
 
 ## Personal gestures
 
-1. Open **7 ta holat** under the camera. Enter your own phrase next to any pose, for example “Salom” for an open palm, and press **Saqlash**. This is a personal shortcut. No linguistic meaning is preassigned. An empty field leaves only the symbol. Changes stay in the tab until reload.
+1. Choose **Shaxsiy ishoralar** and open **7 ta holat** under the camera. Enter your own phrase next to any pose, for example “Salom” for an open palm, and press **Saqlash**. This is a personal shortcut. No linguistic meaning is preassigned. An empty field leaves only the symbol. Changes stay in the tab until reload.
 2. Click **Kamerani yoqish** and hold one hand clearly in view. The seven supported poses are listed in the dialog. If recognition is uncertain, improve lighting, move your other hand away and hold still.
 3. Review the suggestion. Choose **Matnga qo‘shish** to append the phrase or **Rad etish** to dismiss. Lower the hand out of view before repeating or choose **Takrorlash**. The editor is always available. Speech requires a separate confirmation.
 
-The **UzSL** status refers to the separate, unavailable Uzbek Sign Language model. Personal gestures run locally with Google MediaPipe on CPU. Read the [gesture model and test notes](docs/gestures.md) for limits and failure handling.
+Personal gestures run locally with Google MediaPipe on CPU. Read the [gesture model and test notes](docs/gestures.md) for limits and failure handling.
 
 ## Call setup assistant
 
@@ -51,7 +59,7 @@ Use the dedicated tone button. Local playback never supplies a remote result. As
 3. Speak a short phrase, press **Yakunlash** and check **Tanilgan nutq**. Edit it, then press **Matnga qo‘shish**. This appends to the current message in one undoable step. Over 500 characters, shorten the text first. The cross discards the draft.
 4. Stop after at most 60 seconds per turn. Switching away during capture or muting cancels the active turn. Playback is locked during capture. Use headphones to avoid nearby meeting audio. Transcribe others only with their consent.
 
-The new speech models are independent from the missing UzSL sign classifier. Vosk runs on the CPU in a browser worker. There is no automatic speech service fallback. Only the optional confirmed text-to-speech action uses Azure, with an Uzbek voice.
+The new speech models are independent from the UzSL sign classifier. Vosk runs on the CPU in a browser worker. There is no automatic speech service fallback. Only the optional confirmed text-to-speech action uses Azure, with an Uzbek voice.
 
 On the first dev or build, scripts/speech-models.mjs downloads about 133 MiB total from Alpha Cephei. It verifies the ZIP digests, caches the archives locally and repacks them into the format required by the WASM runtime. Allow additional space for extracted models and browser storage. Linux requires curl, unzip and tar. Windows uses curl.exe and tar.exe. Startup continues if a model download is unavailable. Check connectivity, run `npm run models` and restart. To fetch a single model run `npm run models -- uz`, replacing uz with ru or en if needed. Set IMOBRIDGE_SKIP_MODELS=1 to skip automatic speech downloads. This leaves the other features usable. Clearing site data removes the browser's model cache. No audio or transcripts are saved by the app.
 
@@ -88,4 +96,4 @@ Keep credentials, participant material, extracted landmarks, recordings, consent
 
 ## Vercel test site
 
-Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. No Azure endpoint, private catalog, research data or UzSL weights are served. See /licenses.txt on the site for notices.
+Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. The approved UzSL v2 weights are served by Vercel. Azure endpoints, the private catalog and training records are excluded. See /licenses.txt on the site for notices.

@@ -1,0 +1,58 @@
+// Single-threaded, same-origin CPU inference. Accept only the pinned release.
+importScripts("/uzsl/ort.wasm.min.js");
+let session;
+async function load(contract) {
+  const { sha256, shape } = contract;
+  if (!/^[0-9a-f]{64}$/.test(sha256) || shape.join() !== "1,24,2,43")
+    throw Error();
+  const res = await fetch("/uzsl/" + sha256 + ".onnx", { redirect: "error" });
+  if (!res.ok) throw Error();
+  const bytes = await res.arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  if (
+    Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("") !==
+    sha256
+  )
+    throw Error();
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.wasmPaths = self.location.origin + "/uzsl/";
+  session = await ort.InferenceSession.create(bytes, {
+    executionProviders: ["wasm"],
+  });
+  if (
+    session.inputNames.join() !== "hands" ||
+    session.outputNames.join() !== "logits,similarity"
+  )
+    throw Error();
+}
+async function infer(data) {
+  const hands = new ort.Tensor("float32", data, [1, 24, 2, 43]);
+  try {
+    const { logits, similarity } = await session.run({ hands });
+    try {
+      return {
+        logits: Array.from(logits.data),
+        similarity: Array.from(similarity.data),
+      };
+    } finally {
+      logits.dispose();
+      similarity.dispose();
+    }
+  } finally {
+    hands.dispose();
+  }
+}
+self.onmessage = async ({ data }) => {
+  try {
+    if (data.load) {
+      await load(data.load);
+      self.postMessage({ ready: true });
+      return;
+    }
+    const outputs = [];
+    for (const sample of data.samples) outputs.push(await infer(sample));
+    self.postMessage({ outputs });
+  } catch {
+    self.postMessage({ failed: true });
+  }
+};

@@ -10,6 +10,7 @@ test("synthetic canvas camera through real gesture model to one reviewed shortcu
     if (r.method() === "POST") posts.push(r.url());
   });
   await page.goto("/");
+  await page.locator(".uz-mode").last().click();
   await page.addScriptTag({ content: palm.toString() });
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -59,6 +60,7 @@ test("synthetic canvas camera through real gesture model to one reviewed shortcu
   await page.evaluate(() => clearInterval(window.pump));
   expect(posts).toEqual([]);
   await page.reload();
+  await page.locator(".uz-mode").last().click();
   await page.locator(".pose-settings").click();
   await expect(page.locator("input[name=Open_Palm]")).toHaveValue("");
 });
@@ -68,10 +70,14 @@ test("missing gesture model leaves real landmark fallback and typing available",
 }) => {
   await page.route("**/vision/gesture.task", (route) => route.abort());
   await page.goto("/");
+  await page.locator(".uz-mode").last().click();
   await page.locator(".intro button").click();
-  await expect(page.locator(".pose-info")).toContainText("npm run assets", {
-    timeout: 70000,
-  });
+  await expect(page.locator(".pose-info")).toContainText(
+    "Faqat qo‘l nuqtalari",
+    {
+      timeout: 70000,
+    },
+  );
   await expect(page.locator(".fps")).toHaveText(/[1-9]\d* FPS/, {
     timeout: 20000,
   });
@@ -85,6 +91,7 @@ test("gesture dictionary fits narrow screens, changes language and cancels edits
   page,
 }) => {
   await page.goto("/");
+  await page.locator(".uz-mode").last().click();
   for (const [width, locale] of [
     [320, "uz"],
     [390, "ru"],

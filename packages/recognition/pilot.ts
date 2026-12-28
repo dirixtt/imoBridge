@@ -1,4 +1,4 @@
-// Isolated-clip experiment only. Do not feed these uncalibrated outputs to speech.
+// Temporal sampler shared by the private pilot and the experimental text-only recognizer.
 // Frame layout [2,43] with each wrist-ordered slot containing xy pairs and presence.
 export const pilotWidth = 86;
 export function preparePilot(samples: Float32Array): Float32Array | null {

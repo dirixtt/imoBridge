@@ -16,6 +16,7 @@ import {
   type CameraState,
   type Tracking,
 } from "@bridge/vision/camera";
+import { Uzsl, type Observe } from "./uzsl";
 import { Gestures } from "./gestures";
 import type { Point } from "@bridge/recognition";
 import type { Words } from "@/locales";
@@ -82,6 +83,8 @@ export function CameraPanel({
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<ReturnType<typeof trackVideo> | null>(null);
+  const [uzsl, selectUzsl] = useState(true);
+  const receiver = useRef<Observe | null>(null);
   const attempt = useRef(0);
   const [state, setState] = useState<CameraState>("off");
   const [mirror, setMirror] = useState(true),
@@ -151,7 +154,9 @@ export function CameraPanel({
       element.srcObject = media;
       await element.play();
       if (id !== attempt.current) return;
-      tracker.current = trackVideo(element, report);
+      tracker.current = trackVideo(element, report, (time, hands, aspect) =>
+        receiver.current?.(time, hands, aspect),
+      );
       setState("live");
     } catch (error) {
       if (id === attempt.current) stop(cameraError((error as Error).name));
@@ -282,11 +287,40 @@ export function CameraPanel({
           <i />
         </button>
       </div>
+      <div className="uz-modes" role="group" aria-label={t.prediction}>
+        <button
+          className="uz-mode"
+          aria-pressed={uzsl}
+          onClick={() => selectUzsl(true)}
+        >
+          UzSL · Beta
+        </button>
+        <button
+          className="uz-mode"
+          aria-pressed={!uzsl}
+          onClick={() => {
+            tracker.current?.resolvePose(true);
+            selectUzsl(false);
+          }}
+        >
+          {t.signs}
+        </button>
+      </div>
+      {uzsl && (
+        <Uzsl
+          t={t}
+          active={state === "live" && !hidden && metrics.status === "ready"}
+          receiver={receiver}
+          message={message}
+          edit={edit}
+        />
+      )}
       <Gestures
+        personal={!uzsl}
         t={t}
         message={message}
         edit={edit}
-        pose={state === "live" && !hidden ? metrics.pose : undefined}
+        pose={!uzsl && state === "live" && !hidden ? metrics.pose : undefined}
         fallback={
           state === "live" &&
           !hidden &&

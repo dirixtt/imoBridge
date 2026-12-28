@@ -36,3 +36,7 @@ Google [MediaPipe Gesture Recognizer](https://ai.google.dev/edge/mediapipe/solut
 ## Private training tools
 
 Python 3.12 and NumPy 2.3.5 (BSD), MediaPipe 0.10.33 (Apache-2.0), PyTorch 2.8.0 CPU (BSD-style), ONNX 1.20.1 (Apache-2.0), Microsoft ONNX Runtime Web 1.23.2 (MIT), FFmpeg (license depends on system build). Use local package distributions and retain applicable licenses and notices. ONNX Runtime Web is a development dependency for a dedicated test worker. The training code and architecture are original to imoBridge. No external checkpoint or participant recording is included. The project uses the publisher's credited dictionary for a limited experiment. No endorsement or right to publish media, weights or participant information is implied.
+
+## Live experimental model
+
+UzSL v2 is an independent imoBridge ONNX model trained from selected [SHAROIT PLYUS dictionary](https://imo-ishora.uz/dictionary) demonstrations. The project owner confirmed training permission and permission to distribute the trained model to Vercel visitors. The site includes the approved model and links back to the demonstrations. No grant for others to copy the videos, redistribute datasets or use the publisher's branding is implied. No upstream UzSLR checkpoint is distributed. ONNX Runtime Web 1.23.2 is used at runtime under the [Microsoft MIT license](onnxruntime-license.txt).

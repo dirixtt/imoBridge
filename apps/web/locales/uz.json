@@ -28,7 +28,7 @@
   "mirror": "Akslantirish",
   "prediction": "Qo‘l holatini aniqlash",
   "noModel": "Model yuklanmagan",
-  "modelHint": "Kamerani yoqing va 7 holatdan birini ko‘rsating. Matnga belgi yoki o‘zingiz belgilagan iborani qo‘shishingiz mumkin. O‘zbek imo-ishora tili (UzSL) modeli hali ulanmagan.",
+  "modelHint": "UzSL rejimida bitta ishorani ko‘rsating va qo‘llaringizni kadrdan chiqaring. Shaxsiy ishoralar bo‘limida yetti holatga ibora tayinlash mumkin.",
   "message": "Xabar matni",
   "typed": "Qo‘lda kiritilgan matn",
   "placeholder": "Xabaringizni shu yerga yozing…",
@@ -154,5 +154,20 @@
   "dAll": "Barcha bo‘limlar",
   "dEmpty": "Natija topilmadi. Boshqa so‘z yoki bo‘limni sinab ko‘ring.",
   "dMore": "Yana ko‘rsatish",
-  "dBusy": "Avval ovoz yoki diktovkani to‘xtating."
+  "dBusy": "Avval ovoz yoki diktovkani to‘xtating.",
+  "uzWords": "ishora",
+  "uzInstruction": "Bitta ishorani ko‘rsating, so‘ng qo‘llaringizni yarim soniyaga kadrdan chiqaring. So‘z avtomatik qo‘shiladi. Natijani tekshiring.",
+  "uzInfo": "Tajriba modeli xato qilishi mumkin. Har bir so‘z SHAROIT PLYUS saytidagi namunani ochadi. Uzluksiz tarjima qo‘llanmaydi.",
+  "uzRetry": "Qayta urinish",
+  "dSupported": "UzSL · Tajriba",
+  "uzslStatus": {
+    "loading": "UzSL modeli yuklanmoqda…",
+    "failure": "Model yuklanmadi. Internetni tekshiring.",
+    "ready": "Tayyor. Bitta ishorani ko‘rsating.",
+    "collecting": "Harakat kuzatilmoqda…",
+    "release": "Qo‘llaringizni kadrdan chiqaring.",
+    "unknown": "Ishora aniqlanmadi. Qayta urinib ko‘ring.",
+    "checking": "Ishora tekshirilmoqda…",
+    "added": "UzSL · Matnga qo‘shildi"
+  }
 }

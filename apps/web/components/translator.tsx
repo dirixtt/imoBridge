@@ -154,7 +154,7 @@ export function Translator({ speech }: { speech: boolean }) {
           <h1>{t.title}</h1>
           <div className="pair">
             <Hand size={18} />
-            {t.signs}
+            UzSL · Beta
             <ArrowRight size={17} />
             {t.uzbek}
           </div>

@@ -37,7 +37,7 @@ class MotionBaseline(nn.Module):
             nn.AvgPool1d(6), nn.Flatten(), nn.Linear(96, count),
         )
 
-    def forward(self, hands):
+    def features(self, hands):
         mask = hands[:, :, :, 42:43]
         xy = hands[:, :, :, :42].reshape(-1, STEPS, 2, 21, 2) * self.aspect
         wrist = xy[:, :, :, :1, :]
@@ -49,7 +49,10 @@ class MotionBaseline(nn.Module):
         features = torch.cat([shape * mask, center * mask, mask], -1).flatten(2)
         delta = features - torch.cat(
             [features[:, :1], features[:, :-1]], 1)
-        return self.temporal(torch.cat([features, delta], -1).transpose(1, 2))
+        return torch.cat([features, delta], -1).transpose(1, 2)
+
+    def forward(self, hands):
+        return self.temporal(self.features(hands))
 
 
 def dataset():

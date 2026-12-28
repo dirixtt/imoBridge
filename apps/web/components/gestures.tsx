@@ -22,6 +22,7 @@ export function Gestures({
   edit,
   resolve,
   fallback,
+  personal,
 }: {
   t: Words;
   pose?: PoseState;
@@ -29,6 +30,7 @@ export function Gestures({
   edit: (value: string) => void;
   resolve: (repeat: boolean) => void;
   fallback: boolean;
+  personal: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [phrases, save] = useState<Phrases>({});
@@ -40,7 +42,7 @@ export function Gestures({
     : null;
   const label = pending ? t.poseNames[pending] : t.prediction;
   return (
-    <div className="gesture-panel">
+    <div className="gesture-panel" hidden={!personal}>
       <div className="prediction flex items-center">
         <span className="tile" aria-hidden="true">
           {pending ? symbols[pending] : <Hand size={21} />}
@@ -103,9 +105,7 @@ export function Gestures({
           </button>
         </div>
       )}
-      <div className="sign-state">
-        <span>UzSL</span> <span>{t.noModel}</span>
-      </div>
+
       <dialog className="pose-dialog" ref={dialog} aria-labelledby="pose-title">
         <form
           onSubmit={(event) => {

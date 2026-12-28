@@ -1,3 +1,4 @@
+import contract from "@bridge/recognition/uzsl-model.json";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -216,7 +217,11 @@ export function Dictionary({
           </div>
           <Example row={selected} t={t} />
           <div className="dict-foot">
-            <span>{t.dUnsupported}</span>
+            <span>
+              {contract.labels.slice(1).includes(selected.item.uz)
+                ? t.dSupported
+                : t.dUnsupported}
+            </span>
             <button
               className="primary"
               disabled={next === null}
@@ -271,7 +276,9 @@ export function Dictionary({
             <span role="status">
               {catalog ? results.length + " / " + index.length : t.dLoading}
             </span>
-            <span>{t.dUnsupported}</span>
+            <span>
+              {t.dSupported} · {contract.labels.length - 1}
+            </span>
           </div>
           <div className="dict-list" ref={list}>
             {catalog && !results.length && <p>{t.dEmpty}</p>}
@@ -294,7 +301,11 @@ export function Dictionary({
                       : row.item[lang]}
                   </small>
                 </span>
-                <span className="dict-group">{row.group[lang]}</span>
+                <span className="dict-group">
+                  {contract.labels.slice(1).includes(row.item.uz)
+                    ? t.dSupported
+                    : row.group[lang]}
+                </span>
                 <ChevronRight size={17} />
               </button>
             ))}

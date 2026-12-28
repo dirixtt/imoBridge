@@ -28,7 +28,7 @@
   "mirror": "Mirror view",
   "prediction": "Gesture recognition",
   "noModel": "Model not loaded",
-  "modelHint": "Start the camera and hold one of seven hand poses. Insert its symbol or assign your own phrase. An Uzbek Sign Language (UzSL) model is still unavailable.",
+  "modelHint": "In UzSL mode, show one sign and move your hands out of frame. Personal gestures let you assign phrases to seven hand poses.",
   "message": "Message",
   "typed": "Typed message",
   "placeholder": "Type your message in Uzbek…",
@@ -113,7 +113,7 @@
   "poseIntro": "7 hand poses available",
   "poseList": "7 gestures",
   "poseTitle": "Personal gestures",
-  "poseHelp": "Set your own phrases or leave a field empty for its symbol. Phrases only last until reload. UzSL translation is unavailable.",
+  "poseHelp": "Set your own phrases or leave a field empty for its symbol. Phrases only last until reload.",
   "yourPhrase": "Your phrase",
   "applyPoses": "Save",
   "symbolOnly": "No phrase assigned · symbol only",
@@ -154,5 +154,20 @@
   "dAll": "All categories",
   "dEmpty": "No matches. Try another term or category.",
   "dMore": "Show more",
-  "dBusy": "Stop playback or dictation first."
+  "dBusy": "Stop playback or dictation first.",
+  "uzWords": "signs",
+  "uzInstruction": "Show one sign, then move your hands out of frame for half a second. Check each word added automatically.",
+  "uzInfo": "This experimental model may make mistakes. Choose a word to view the demonstration on SHAROIT PLYUS. Continuous translation is unavailable.",
+  "uzRetry": "Retry",
+  "dSupported": "UzSL · Experimental",
+  "uzslStatus": {
+    "loading": "Loading UzSL model…",
+    "failure": "Model unavailable. Check your connection.",
+    "ready": "Ready. Show one sign.",
+    "collecting": "Tracking motion…",
+    "release": "Move your hands out of frame.",
+    "unknown": "Sign unclear. Please try again.",
+    "checking": "Checking sign…",
+    "added": "UzSL · Added to text"
+  }
 }

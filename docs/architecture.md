@@ -8,7 +8,7 @@ One private npm project, Next.js App Router and strict TypeScript. Native button
 | --- | --- | --- |
 | apps/web | preview controls, typed message → deliberate playback actions | React memory, up to 100 undo states, no web storage |
 | packages/vision | video-only stream → latest bitmap → up to two 21-point hands and static pose candidates | one local worker, no recording or upload |
-| packages/recognition | [personal pose gate](gestures.md) → manual review | session state only, separate UzSL adapter abstains |
+| packages/recognition | [personal pose gate](gestures.md) → manual review | session state only, [UzSL Beta](uzsl-live.md) uses a separate WASM worker and appends editable titles after neutral |
 | packages/dictation | explicit microphone permission → AudioWorklet → local Vosk worker → editable draft | one session up to 60 seconds, then review or discard |
 | packages/audio | tone, local file or confirmed speech bytes → one fresh HTMLAudioElement | one cancellable job, blob URL revoked on finish |
 | /api/speech | optional explicit text → Azure REST → audio/mpeg | server-only key, no-store responses, no transcript logs |

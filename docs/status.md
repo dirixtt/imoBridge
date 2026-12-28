@@ -6,7 +6,7 @@
 - On-device dictation in Uzbek, Russian and English using separately downloaded Vosk models.
 - Two-hand MediaPipe tracking and seven static poses for personal shortcuts. The user supplies the phrases and confirms insertion.
 - Optional dictionary search with a separately authorized local index. Demonstrations require an internet connection.
-- Offline CPU training and ONNX parity tools for authorized experiments. No training media, sign weights or research data are distributed.
+- Offline CPU training and ONNX parity tools for authorized experiments. The [experimental 20-title model](uzsl-live.md) runs in a dedicated browser worker. No examples or landmark arrays are distributed.
 
 ## Pending verification
 

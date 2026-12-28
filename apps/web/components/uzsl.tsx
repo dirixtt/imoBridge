@@ -1,0 +1,201 @@
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { BookOpen, ExternalLink, Languages, X } from "lucide-react";
+import { insertDraft } from "@bridge/dictation/session";
+import {
+  agreedLabel,
+  IsolatedSigns,
+  packHands,
+  type Output,
+} from "@bridge/recognition/live";
+import contract from "@bridge/recognition/uzsl-model.json";
+import type { Point } from "@bridge/recognition";
+import type { Words } from "@/locales";
+
+export type Observe = (time: number, hands: Point[][], aspect: number) => void;
+type Phase =
+  | "loading"
+  | "failure"
+  | "ready"
+  | "collecting"
+  | "release"
+  | "unknown"
+  | "checking"
+  | "full"
+  | "added";
+export function Uzsl({
+  t,
+  active,
+  receiver,
+  message,
+  edit,
+}: {
+  t: Words;
+  active: boolean;
+  receiver: RefObject<Observe | null>;
+  message: string;
+  edit: (s: string) => void;
+}) {
+  const list = useRef<HTMLDialogElement>(null);
+  const [phase, show] = useState<Phase>("loading");
+  const [last, setLast] = useState("");
+  const [retry, attempt] = useState(0);
+  const add = useEffectEvent((word: string) => {
+    if (!active || document.hidden || document.querySelector("dialog[open]"))
+      return;
+    const next = insertDraft(message, word);
+    if (next === null) {
+      show("full");
+      return;
+    }
+    edit(next);
+    setLast(word);
+    show("added");
+  });
+  useEffect(() => {
+    if (!active) return;
+    const gate = new IsolatedSigns(contract);
+    let worker: Worker | undefined,
+      pending = false,
+      stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    function stop() {
+      stopped = true;
+      clearTimeout(timer);
+      receiver.current = null;
+      worker?.terminate();
+      gate.reset();
+    }
+    function fail() {
+      if (!stopped) {
+        stop();
+        show("failure");
+      }
+    }
+    function begin() {
+      show("loading");
+      setLast("");
+      try {
+        worker = new Worker("/uzsl-worker.js");
+        timer = setTimeout(fail, 90000);
+        worker.onerror = fail;
+        worker.onmessage = ({
+          data,
+        }: {
+          data: { ready?: boolean; outputs?: Output[] };
+        }) => {
+          if (stopped) return;
+          clearTimeout(timer);
+          if (data.ready) {
+            show("ready");
+            receiver.current = (time, hands, aspect) => {
+              if (document.hidden || document.querySelector("dialog[open]")) {
+                gate.reset();
+                return;
+              }
+              if (stopped || pending) return;
+              const segment = gate.push(time, packHands(hands, aspect));
+              if (!segment) return;
+              if (typeof segment === "string") {
+                show(segment);
+                return;
+              }
+              pending = true;
+              show("checking");
+              timer = setTimeout(fail, 8000);
+              worker!.postMessage(
+                { samples: segment },
+                segment.map((s) => s.buffer),
+              );
+            };
+          } else if (pending && data.outputs) {
+            pending = false;
+            const word = agreedLabel(data.outputs, contract);
+            if (word && !document.querySelector("dialog[open]")) add(word);
+            else show("unknown");
+          } else fail();
+        };
+        worker.postMessage({ load: contract });
+      } catch {
+        fail();
+      }
+    }
+    begin();
+    return stop;
+  }, [active, receiver, retry]);
+
+  return (
+    <div className="uzsl">
+      <div className="prediction flex items-center">
+        <span className="tile">
+          <Languages size={21} />
+        </span>
+        <div className="pose-info" role="status">
+          <h2>
+            {active && phase === "added" ? (
+              <span lang="uz">{last}</span>
+            ) : (
+              "UzSL · Beta"
+            )}
+          </h2>
+          <div className="model" data-phase={active ? phase : "off"}>
+            {!active
+              ? t.noModel
+              : phase === "full"
+                ? t.tooLong
+                : t.uzslStatus[phase]}
+          </div>
+        </div>
+        <button
+          className="test uz-list"
+          aria-haspopup="dialog"
+          onClick={() => list.current?.showModal()}
+        >
+          <BookOpen size={16} />
+          {contract.labels.length - 1} {t.uzWords}
+        </button>
+      </div>
+      <div className="uz-instructions">
+        {t.uzInstruction}
+        {active && phase === "failure" && (
+          <button className="test" onClick={() => attempt((n) => n + 1)}>
+            {t.uzRetry}
+          </button>
+        )}
+      </div>
+      <dialog className="uz-dialog" ref={list} aria-labelledby="uz-title">
+        <div className="row">
+          <h2 id="uz-title">UzSL · Beta</h2>
+          <button
+            className="icon ml-auto"
+            aria-label={t.close}
+            onClick={() => list.current?.close()}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <p>{t.uzInfo}</p>
+        <div className="uz-words">
+          {contract.labels.slice(1).map((word, i) => (
+            <a
+              key={word}
+              href={"https://imo-ishora.uz/dictionary/" + contract.paths[i + 1]}
+              lang="uz"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              {word}
+              <ExternalLink size={14} />
+            </a>
+          ))}
+        </div>
+        <p>SHAROIT PLYUS · imo-ishora.uz</p>
+      </dialog>
+    </div>
+  );
+}

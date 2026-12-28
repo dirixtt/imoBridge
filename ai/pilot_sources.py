@@ -8,17 +8,21 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-WORK = ROOT / "private" / "pilot"
+EXPANDED = os.environ.get("IMOBRIDGE_PILOT") == "v2"
+WORK = ROOT / "private" / ("uzsl-v2" if EXPANDED else "pilot")
 # Keep titles as given. Distinct dictionary IDs are not necessarily distinct examples.
 POSITIVE = (229, 851, 335, 877, 233, 1805, 1727, 1731, 1742, 1755, 1778, 1803, 1811, 1818)
 OTHER = (586, 1067, 140)
+if EXPANDED:
+    POSITIVE += (1720, 1725, 1751, 1786, 1799, 1815, 1819, 1842)
+    OTHER += (1723, 1738, 1754, 1764, 1766, 1791, 1840, 1843)
 BASE = "https://imo-ishora.uz/dictionary/"
 ALLOWED = r"https://dkn3dg181el03\.cloudfront\.net/uzsl/public/dictionary/[a-zA-Z0-9_/-]+\.mp4"
 
 
 def fetch(url, cap):
     return subprocess.check_output([
-        "curl", "-q", "-fsS", "--proto", "=https", "--max-time", "45",
+        "curl", "-q", "-fsS", "--proto", "=https", "--max-time", "45", "--retry", "2",
         "--max-filesize", str(cap), url,
     ], timeout=50)
 
