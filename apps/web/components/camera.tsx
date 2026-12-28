@@ -138,6 +138,7 @@ export function CameraPanel({
         video: {
           width: { ideal: 640 },
           height: { ideal: 480 },
+          frameRate: { ideal: 24 },
           facingMode: "user",
         },
         audio: false,
@@ -267,6 +268,30 @@ export function CameraPanel({
           </div>
         )}
       </div>
+      {state === "live" && !hidden && metrics.rates && (
+        <div className="camera-rates">
+          <span>
+            {t.inputRate} <b>{metrics.rates.received ?? "—"}</b> FPS
+          </span>
+          <span>
+            {t.previewRate} <b>{metrics.rates.preview ?? "—"}</b> FPS
+          </span>
+          <span>
+            {t.analysisRate} <b>{metrics.fps ?? "—"}</b> FPS
+            {metrics.rates.analysisMs !== null &&
+              ` · ${metrics.rates.analysisMs} ms`}
+          </span>
+          {metrics.fps !== null && metrics.fps < 8 && (
+            <span className="w-full text-center">
+              {metrics.rates.received !== null && metrics.rates.received < 8
+                ? t.slowInput
+                : metrics.rates.preview !== null && metrics.rates.preview < 8
+                  ? t.slowPreview
+                  : t.slowAnalysis}
+            </span>
+          )}
+        </div>
+      )}
       <div className="switches">
         <button
           role="switch"

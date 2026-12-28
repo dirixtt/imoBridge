@@ -28,9 +28,13 @@ test("video-only synthetic camera, real CPU tracking, pause, resume, revoke and 
     await page.locator(".fps").innerText(),
   );
   expect(await page.evaluate(() => window.constraints.audio)).toBe(false);
+  await expect(page.locator(".camera-rates")).toHaveText(
+    /Video \d+ FPS.*Ko‘rish \d+ FPS.*Tahlil \d+ FPS.*\d+ ms/,
+  );
   await expect(page.locator("textarea")).toHaveValue("");
   await button(page, "Pauza").click();
   expect(await page.evaluate(() => window.track.enabled)).toBe(false);
+  await expect(page.locator(".camera-rates")).toHaveCount(0);
   await button(page, "Davom etish").click();
   await expect(page.locator(".fps")).toHaveText(/[1-9]\d* FPS/, {
     timeout: 12000,
@@ -60,13 +64,11 @@ test("denial leaves typing, undo, tone and local sample usable", async ({
   await expect(button(page, "Ovoz chiqarib o‘qish")).toBeDisabled();
   await button(page, "Sinash").click();
   await expect(page.getByText("Ijro tugadi")).toBeVisible();
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "synthetic.wav",
-      mimeType: "audio/wav",
-      buffer: Buffer.from(await testTone().arrayBuffer()),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "synthetic.wav",
+    mimeType: "audio/wav",
+    buffer: Buffer.from(await testTone().arrayBuffer()),
+  });
   await page.evaluate(() => {
     // Interrupt synchronously at the first audible frame, independent of automation latency.
 
@@ -138,4 +140,44 @@ test("same-origin speech endpoint accepts a local request without sending text",
       ).status,
   );
   expect([400, 503]).toContain(result);
+});
+
+test("a generated 1 FPS input is diagnosed and a stalled feed drops to zero", async ({
+  page,
+}) => {
+  await page.locator("nav select").selectOption("ru");
+  await page.setViewportSize({ width: 360, height: 760 });
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 480;
+      const ctx = canvas.getContext("2d");
+      const stream = canvas.captureStream(0);
+      const track = stream.getVideoTracks()[0];
+      let n = 0;
+      const draw = () => {
+        ctx.fillStyle = n++ % 2 ? "#ffe" : "#eef";
+        ctx.fillRect(0, 0, 640, 480);
+        track.requestFrame();
+      };
+      window.timer = setInterval(draw, 1000);
+      draw();
+      return stream;
+    };
+  });
+  await page.locator(".intro button").click();
+  const rates = page.locator(".camera-rates");
+  await expect(rates).toHaveText(
+    /Вход 1 FPS.*Просмотр 1 FPS.*Анализ 1 FPS.*Мало входящих кадров/,
+    { timeout: 45000 },
+  );
+  expect(await rates.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.evaluate(() => clearInterval(window.timer));
+  await expect(rates).toHaveText(/Вход 0 FPS.*Просмотр 0 FPS.*Анализ 0 FPS/);
+  await expect(page.locator(".entry textarea")).toHaveValue("");
+  await page.locator(".live-controls .secondary").click();
+  await expect(rates).toHaveCount(0);
 });

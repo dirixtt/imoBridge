@@ -35,6 +35,11 @@ export function release(stream: MediaStream | null) {
 }
 export type Tracking = {
   fps: number | null;
+  rates?: {
+    received: number | null;
+    preview: number | null;
+    analysisMs: number | null;
+  };
   hands: (Point[] | null)[];
   pose?: PoseState;
   status: "loading" | "ready" | "failure";
@@ -54,10 +59,73 @@ export function trackVideo(
     busy = false,
     disposed = false;
   let animation = 0,
+    latest = 0,
+    consumed = 0,
     lastVideoTime = -1,
     lastCapture = -Infinity,
+    idleSince = Infinity,
     epoch = 0;
-  let completions: number[] = [];
+  const videoFrames = typeof video.requestVideoFrameCallback === "function";
+  let wake: ReturnType<typeof setTimeout> | undefined;
+  let interval: ReturnType<typeof setInterval> | undefined;
+  let started = 0,
+    received = 0,
+    preview = 0,
+    completed = 0,
+    elapsed = 0;
+  let current: Tracking = { status: "loading", hands: [], fps: null };
+  function measure() {
+    const now = performance.now();
+    const frames = video.getVideoPlaybackQuality?.().totalVideoFrames;
+    if (started && running && !disposed) {
+      const rate = (n: number) => Math.round((n * 1000) / (now - started));
+      current = {
+        ...current,
+        fps: ready ? rate(completed) : null,
+        rates: {
+          received: frames >= received ? rate(frames - received) : null,
+          preview: videoFrames ? rate(preview) : null,
+          analysisMs: completed ? Math.round(elapsed / completed) : null,
+        },
+      };
+      report(current);
+    }
+    started = now;
+    received = frames;
+    preview = completed = elapsed = 0;
+  }
+  function startMeter() {
+    clearInterval(interval);
+    started = 0;
+    measure();
+    interval = setInterval(measure, 2000);
+  }
+  function listen() {
+    startMeter();
+    schedule();
+  }
+  function stopListening() {
+    if (videoFrames) video.cancelVideoFrameCallback(animation);
+    else cancelAnimationFrame(animation);
+    clearInterval(interval);
+    clearTimeout(wake);
+    wake = undefined;
+    consumed = latest;
+  }
+  function schedule() {
+    animation = videoFrames
+      ? video.requestVideoFrameCallback(onFrame)
+      : requestAnimationFrame(onFrame);
+  }
+  function onFrame() {
+    if (disposed || !running) return;
+    schedule();
+    if (!videoFrames && video.currentTime === lastVideoTime) return;
+    lastVideoTime = video.currentTime;
+    preview++;
+    latest++;
+    void pump();
+  }
   const sequence = new HandSequence();
   let gate: PoseGate | undefined;
   let watchdog: ReturnType<typeof setTimeout>;
@@ -65,7 +133,7 @@ export function trackVideo(
     disposed = true;
     sequence.reset();
     gate?.reset();
-    cancelAnimationFrame(animation);
+    stopListening();
     clearTimeout(watchdog);
     worker?.terminate();
   }
@@ -74,20 +142,33 @@ export function trackVideo(
     dispose();
     report({ fps: null, hands: [], status: "failure" });
   }
-  async function tick(now: number) {
-    if (disposed || !running) return;
-    animation = requestAnimationFrame(tick);
+  // Retain just a frame counter while busy. Copy the newest video frame
+  // as soon as the worker is free, without another display refresh.
+  async function pump() {
     if (
+      disposed ||
+      !running ||
       !ready ||
       busy ||
-      video.readyState < 2 ||
-      video.currentTime === lastVideoTime ||
-      now - lastCapture < 1000 / 15
+      latest === consumed ||
+      wake !== undefined ||
+      video.readyState < 2
     )
       return;
+    const now = performance.now();
+    // Leave CPU headroom once hands have been absent for a full second.
+    const limit = now - idleSince >= 1000 ? 12 : 15;
+    const delay = 1000 / limit - (now - lastCapture);
+    if (delay > 0) {
+      wake = setTimeout(() => {
+        wake = undefined;
+        void pump();
+      }, Math.ceil(delay));
+      return;
+    }
+    consumed = latest;
     busy = true;
     lastCapture = now;
-    lastVideoTime = video.currentTime;
     const id = epoch;
     try {
       const ratio = Math.min(
@@ -125,38 +206,40 @@ export function trackVideo(
       if (data.type === "failure") return fail();
       if (data.type === "ready") {
         ready = true;
+        // Do not count model download time against the first analysis window.
+        if (running) startMeter();
         if (data.gestures) gate = new PoseGate();
-        report({
+        current = {
+          ...current,
           fps: null,
           hands: [],
           status: "ready",
           pose: gate ? { pending: null, phase: "ready" } : undefined,
-        });
+        };
+        report(current);
+        void pump();
         return;
       }
       busy = false;
       if (data.type !== "result" || data.epoch !== epoch) return;
-      const end = performance.now();
+      const captured = lastCapture;
+      idleSince = data.hands.length ? Infinity : Math.min(captured, idleSince);
+      completed++;
+      elapsed += performance.now() - captured;
+      void pump();
       observe?.(
-        lastCapture,
+        captured,
         data.hands.map((d) => d.points),
         video.videoWidth / video.videoHeight,
       );
-      completions.push(end);
-      while (completions.length > 2 && completions[1] < end - 1500)
-        completions.shift();
-      const span = end - completions[0];
-      report({
-        hands: sequence.push(lastCapture, data.hands),
-        pose: gate?.push(lastCapture, data.poses),
-        status: "ready",
-        fps:
-          span >= 500
-            ? Math.round(((completions.length - 1) * 1000) / span)
-            : null,
-      });
+      current = {
+        ...current,
+        hands: sequence.push(captured, data.hands),
+        pose: gate?.push(captured, data.poses),
+      };
+      report(current);
     };
-    animation = requestAnimationFrame(tick);
+    listen();
   } catch {
     fail();
   }
@@ -171,11 +254,13 @@ export function trackVideo(
       if (disposed || enabled === running) return;
       running = enabled;
       epoch++;
-      completions = [];
+      idleSince = Infinity;
+      current = { status: current.status, hands: [], fps: null };
+      report(current);
       sequence.reset();
       gate?.reset();
-      cancelAnimationFrame(animation);
-      if (enabled) animation = requestAnimationFrame(tick);
+      if (enabled) listen();
+      else stopListening();
     },
   };
 }

@@ -13,3 +13,7 @@
 The camera has no validated UzSL classifier. Recognition of a signed greeting needs fluent signer review, evaluation with unseen signers and calibrated rejection of unknown movements. See the [model checklist](../ai/README.md).
 
 Physical camera and microphone checks, Windows audio routing, live Azure synthesis and remote listening in Telegram Desktop, Google Meet and Zoom Web remain pending. Follow the [call checklist](call-tests.md) for each client. Local playback cannot confirm what a remote listener hears.
+
+## 2026-12-28 update
+
+Reconciled the public 20-title build with Git and removed the 35 temporary clips and 35 extracted arrays from the v2 experiment. Added local input, preview and analysis counters, slower idle polling and newest-frame dispatch. See the [reproducible camera comparison](camera-performance.md). The model and supported vocabulary are unchanged.

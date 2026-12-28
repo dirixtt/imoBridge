@@ -300,6 +300,17 @@ h1 {
 .live-controls .secondary {
   color: #c4293d;
 }
+.camera-rates {
+  display: flex;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: #eef4ff;
+  color: #294573;
+}
 .switches {
   display: flex;
   justify-content: space-between;

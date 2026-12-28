@@ -1,7 +1,11 @@
-// Local headless benchmark with Chromium's generated camera. No calls or recordings.
+// Local Chromium benchmark. Uses only generated video and synthetic tensors.
 import { chromium } from "@playwright/test";
+import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
 const usePalm = process.env.PALM_FIXTURE === "1";
+const url = new URL(process.env.BENCH_URL || "http://127.0.0.1:3000/");
+if (!["localhost", "127.0.0.1"].includes(url.hostname))
+  throw Error("Local benchmark only");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
   args: [
@@ -10,38 +14,50 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const client = await browser.newBrowserCDPSession();
-  const page = await browser.newPage();
+  const cdp = await browser.newBrowserCDPSession();
   const cpu = async () =>
     new Map(
-      (await client.send("SystemInfo.getProcessInfo")).processInfo.map((p) => [
+      (await cdp.send("SystemInfo.getProcessInfo")).processInfo.map((p) => [
         p.id,
         p.cpuTime,
       ]),
     );
-  // Count completed inference responses, retaining timings only.
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
   await page.addInitScript(() => {
     window.times = [];
-    const RealWorker = window.Worker;
-    window.Worker = class extends RealWorker {
+    window.Worker = class extends Worker {
       constructor(url, options) {
         super(url, options);
-        if (url === "/vision/worker.js") {
-          let start = 0;
+        if (String(url).includes("/vision/worker.js")) {
+          let sent = 0,
+            captured = 0,
+            width = 0;
           const send = this.postMessage.bind(this);
-          this.postMessage = (...args) => {
-            start = performance.now();
-            send(...args);
+          this.postMessage = (data, ...rest) => {
+            if (data.frame) {
+              sent = performance.now();
+              captured = data.time;
+              width = data.frame.width;
+            }
+            send(data, ...rest);
           };
           this.addEventListener("message", ({ data }) => {
             if (data.type === "result")
-              window.times.push(performance.now() - start);
+              window.times.push({
+                sent,
+                worker: performance.now() - sent,
+                prepare: sent - captured,
+                hands: data.hands.length,
+                width,
+              });
           });
         }
       }
     };
   });
-  await page.goto("http://127.0.0.1:3000/", { timeout: 90000 });
+  await page.goto(url.href);
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
     await page.evaluate(() => {
@@ -49,54 +65,132 @@ try {
         const canvas = document.createElement("canvas");
         window.palm(canvas, 0.9);
         const stream = canvas.captureStream(24);
-        const context = canvas.getContext("2d");
-        context.resetTransform();
-        setInterval(() => context.fillRect(0, 0, 1, 1), 42);
+        const ctx = canvas.getContext("2d");
+        ctx.resetTransform();
+        window.generated = 0;
+        setInterval(() => {
+          ctx.fillRect(0, 0, 1, 1);
+          window.generated++;
+        }, 42);
         return stream;
       };
     });
   }
   await page.locator(".intro button").click();
-  await page.waitForFunction(() => window.times.length >= 5, undefined, {
-    timeout: 90000,
-  });
+  await page.waitForFunction(
+    () =>
+      window.times.length >= 8 &&
+      !!document.querySelector(
+        "[data-phase=ready],[data-phase=collecting],[data-phase=release]",
+      ),
+    undefined,
+    { timeout: 90000 },
+  );
   const before = await cpu();
-  const data = await page.evaluate(async () => {
-    const video = document.querySelector("video");
-    window.times = [];
-    const start = performance.now();
-    await new Promise((resolve) => setTimeout(resolve, 12000));
-    return {
-      duration: (performance.now() - start) / 1000,
-      latencies: window.times.slice(),
-      match: document.querySelector(".pose-info h2")?.textContent,
-      width: video.videoWidth,
-      height: video.videoHeight,
-    };
-  });
+  const stats = await page.evaluate(
+    async (ms) => {
+      const v = document.querySelector("video");
+      const track = v.srcObject.getVideoTracks()[0];
+      const quality = () => v.getVideoPlaybackQuality().totalVideoFrames;
+      const generated = window.generated;
+      const total = quality();
+      let preview = 0;
+      function frame() {
+        preview++;
+        v.requestVideoFrameCallback(frame);
+      }
+      v.requestVideoFrameCallback(frame);
+      window.times = [];
+      const start = performance.now();
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      return {
+        seconds: (performance.now() - start) / 1000,
+        source:
+          window.generated === undefined ? null : window.generated - generated,
+        received: quality() - total,
+        preview,
+        requested: track.getSettings().frameRate,
+        rows: window.times.slice(),
+        width: v.videoWidth,
+        height: v.videoHeight,
+      };
+    },
+    Number(process.env.BENCH_MS || 12000),
+  );
   const after = await cpu();
-  const cpuSeconds = Array.from(after).reduce(
-    (sum, [id, t]) =>
-      sum + (before.has(id) ? Math.max(0, t - before.get(id)) : 0),
+  const cpuSeconds = [...after].reduce(
+    (s, [id, t]) => s + (before.has(id) ? Math.max(0, t - before.get(id)) : 0),
     0,
   );
-  const values = data.latencies.sort((a, b) => a - b);
-  if (!values.length) throw Error("No frames analyzed");
-  const quantile = (p) => Math.round(values[Math.ceil(p * values.length) - 1]);
+  // Time a real 3-pass inference separately. No camera data enters this probe.
+  await page.locator(".live-controls .secondary").click();
+  const onnx = await page.evaluate(async (contract) => {
+    const worker = new Worker("/uzsl-worker.js");
+    await new Promise((resolve, reject) => {
+      worker.addEventListener(
+        "message",
+        (e) => (e.data.ready ? resolve() : reject(Error("ONNX failed"))),
+        { once: true },
+      );
+      worker.onerror = () => reject(Error("Worker unavailable"));
+      worker.postMessage({ load: contract });
+    });
+    const ticks = [];
+    for (let i = 0; i < 12; i++) {
+      const samples = Array.from(
+        { length: 3 },
+        () => new Float32Array(24 * 86),
+      );
+      const t = performance.now();
+      const result = await new Promise((resolve) => {
+        worker.addEventListener("message", ({ data }) => resolve(data), {
+          once: true,
+        });
+        worker.postMessage({ samples });
+      });
+      if (!result.outputs) throw Error("Missing ONNX outputs");
+      if (i >= 2) ticks.push(performance.now() - t);
+    }
+    worker.terminate();
+    return ticks;
+  }, policy);
+  const { rows, seconds } = stats;
+  if (!rows.length) throw Error("No analyzed frames");
+  const rate = (n) => (n === null ? null : +(n / seconds).toFixed(2));
+  const quantiles = (values) =>
+    [0.5, 0.95].map(
+      (p) =>
+        +values
+          .sort((a, b) => a - b)
+          [Math.ceil(p * values.length) - 1].toFixed(2),
+    );
   console.log(
     JSON.stringify({
-      chromium: browser.version(),
-      synthetic: true,
-      source: usePalm ? "synthetic open palm" : "generated camera",
-      ...(usePalm ? { displayedPose: data.match } : {}),
-      width: data.width,
-      height: data.height,
-      seconds: data.duration,
-      completed: values.length,
-      analysisFps: +(values.length / data.duration).toFixed(2),
-      medianWorkerMs: quantile(0.5),
-      p95WorkerMs: quantile(0.95),
-      browserCpuPercentOneCore: Math.round((cpuSeconds / data.duration) * 100),
+      browser: browser.version(),
+      synthetic: usePalm ? "palm" : "camera",
+      resolution: [stats.width, stats.height],
+      seconds: +seconds.toFixed(2),
+      trackSetting: stats.requested,
+      generatedFps: rate(stats.source),
+      receivedFps: rate(stats.received),
+      previewFps: rate(stats.preview),
+      analysisFps: rate(rows.length),
+      detected: rows.filter((r) => r.hands).length,
+      total: rows.length,
+      inputWidths: [...new Set(rows.map((r) => r.width))],
+      prepareMs: quantiles(rows.map((r) => r.prepare)),
+      workerMs: quantiles(rows.map((r) => r.worker)),
+      // Includes any deliberate pacing when the worker beats the cap.
+      dispatchGapMs:
+        rows.length > 1
+          ? quantiles(
+              rows
+                .slice(1)
+                .map((r, i) => r.sent - rows[i].sent - rows[i].worker),
+            )
+          : null,
+      onnx3Ms: quantiles(onnx),
+      cpuPercentOneCore: Math.round((cpuSeconds / seconds) * 100),
     }),
   );
 } finally {
