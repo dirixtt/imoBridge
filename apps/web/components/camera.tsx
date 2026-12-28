@@ -18,59 +18,33 @@ import {
 } from "@bridge/vision/camera";
 import { Uzsl, type Observe } from "./uzsl";
 import { Gestures } from "./gestures";
-import type { Point } from "@bridge/recognition";
+import { handOverlay } from "@bridge/vision/overlay";
 import type { Words } from "@/locales";
 import { HandArt } from "./hand";
 
-function Overlay({ hands }: { hands: (Point[] | null)[] }) {
-  return (
-    <svg
-      className="overlay"
-      viewBox="0 0 1000 1000"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      {hands.map(
-        (hand, i) =>
-          hand && (
-            <g key={i}>
-              {[
-                [0, 1, 2, 3, 4],
-                [5, 6, 7, 8],
-                [9, 10, 11, 12],
-                [13, 14, 15, 16],
-                [17, 18, 19, 20],
-                [0, 5, 9, 13, 17, 0],
-              ].map((chain, j) => (
-                <polyline
-                  key={j}
-                  points={chain
-                    .map((n) => [hand[n].x * 1000, hand[n].y * 1000].join(","))
-                    .join(" ")}
-                  fill="none"
-                  stroke={i === 0 ? "#29e7fe" : "#ffcc55"}
-                  strokeWidth="4"
-                />
-              ))}
-              {hand.map((p, k) => (
-                <circle
-                  key={k}
-                  cx={p.x * 1000}
-                  cy={p.y * 1000}
-                  r="6"
-                  fill="white"
-                  stroke="#1851ee"
-                  strokeWidth="2"
-                />
-              ))}
-            </g>
-          ),
-      )}
-    </svg>
-  );
+type Summary = Omit<Tracking, "hands"> & { count: number };
+const loading: Summary = { fps: null, count: 0, status: "loading" };
+
+function summarize(old: Summary, frame: Tracking): Summary {
+  const count = frame.hands.filter(Boolean).length;
+  if (
+    old.count === count &&
+    old.status === frame.status &&
+    old.rates === frame.rates &&
+    old.fps === frame.fps &&
+    old.pose?.phase === frame.pose?.phase &&
+    old.pose?.pending === frame.pose?.pending
+  )
+    return old;
+  return {
+    count,
+    fps: frame.fps,
+    rates: frame.rates,
+    status: frame.status,
+    pose: frame.pose,
+  };
 }
 
-const loading: Tracking = { fps: null, hands: [], status: "loading" };
 export function CameraPanel({
   t,
   message,
@@ -81,6 +55,7 @@ export function CameraPanel({
   edit: (value: string) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const layer = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<ReturnType<typeof trackVideo> | null>(null);
   const [uzsl, selectUzsl] = useState(true);
@@ -113,7 +88,7 @@ export function CameraPanel({
       if (document.hidden && stream.current) {
         setSuspended(true);
         tracker.current?.enable(false);
-        report((old) => ({ ...old, hands: [], pose: undefined }));
+        report((old) => ({ ...old, count: 0, pose: undefined }));
       }
     };
     const cleanup = () => stop();
@@ -155,8 +130,14 @@ export function CameraPanel({
       element.srcObject = media;
       await element.play();
       if (id !== attempt.current) return;
-      tracker.current = trackVideo(element, report, (time, hands, aspect) =>
-        receiver.current?.(time, hands, aspect),
+      const draw = handOverlay();
+      tracker.current = trackVideo(
+        element,
+        (frame) => {
+          draw(layer.current, frame.hands);
+          report((old) => summarize(old, frame));
+        },
+        (time, hands, aspect) => receiver.current?.(time, hands, aspect),
       );
       setState("live");
     } catch (error) {
@@ -172,7 +153,7 @@ export function CameraPanel({
     report((previous) => ({
       ...previous,
       fps: null,
-      hands: [],
+      count: 0,
       pose: undefined,
     }));
   }
@@ -200,7 +181,15 @@ export function CameraPanel({
             muted
             ref={video}
           />
-          {overlay && state === "live" && <Overlay hands={metrics.hands} />}
+          {overlay && state === "live" && (
+            <canvas
+              ref={layer}
+              className="overlay"
+              width={640}
+              height={480}
+              aria-hidden="true"
+            />
+          )}
         </div>
         <div className="viewbar flex items-center justify-between">
           <span className="status">
@@ -210,7 +199,7 @@ export function CameraPanel({
           <span className="fps">
             {state === "live" && !hidden && metrics.status === "ready" && (
               <span>
-                {t.handsCount} {metrics.hands.filter(Boolean).length}/2
+                {t.handsCount} {metrics.count}/2
               </span>
             )}
             <Activity size={16} />

@@ -78,7 +78,12 @@ export function trackVideo(
     const now = performance.now();
     const frames = video.getVideoPlaybackQuality?.().totalVideoFrames;
     if (started && running && !disposed) {
-      const rate = (n: number) => Math.round((n * 1000) / (now - started));
+      const rate = (n: number) => {
+        // A single completion in a two-second window must not read as a
+        // stalled stream or as a full frame per second due to timer jitter.
+        const fps = (n * 1000) / (now - started);
+        return fps < 2 ? Math.round(fps * 10) / 10 : Math.round(fps);
+      };
       current = {
         ...current,
         fps: ready ? rate(completed) : null,

@@ -17,3 +17,7 @@ Physical camera and microphone checks, Windows audio routing, live Azure synthes
 ## 2026-12-28 update
 
 Reconciled the public 20-title build with Git and removed the 35 temporary clips and 35 extracted arrays from the v2 experiment. Added local input, preview and analysis counters, slower idle polling and newest-frame dispatch. See the [reproducible camera comparison](camera-performance.md). The model and supported vocabulary are unchanged.
+
+## 2026-12-28 follow-up
+
+Moved the hand overlay out of the React update loop, preserved all recognition inputs and fixed fractional FPS readings under 2 FPS. Added two-hand and isolated rendering benchmarks. A loaded synthetic two-hand run reproduced 1 FPS. UI layout work fell, while two-hand analysis remained around 2.3 FPS with higher aggregate CPU on this host. See [camera results](camera-performance.md). Physical-device diagnosis and validation with unseen signers remain pending. No model or vocabulary changes.

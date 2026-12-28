@@ -37,6 +37,21 @@ test("synthetic canvas camera through real gesture model to one reviewed shortcu
   });
   await expect(page.locator(".pose-info .model")).toHaveText("Salom");
   await expect(editor).toHaveValue("Test");
+  const overlay = page.locator("canvas.overlay");
+  const hasDrawing = () =>
+    overlay.evaluate((canvas) =>
+      canvas
+        .getContext("2d")
+        .getImageData(0, 0, canvas.width, canvas.height)
+        .data.some((channel) => channel !== 0),
+    );
+  await expect.poll(hasDrawing).toBe(true);
+  const toggle = page.locator(".switches button").first();
+  await toggle.click();
+  await expect(overlay).toHaveCount(0);
+  await toggle.click();
+  await expect.poll(hasDrawing).toBe(true);
+  await expect(editor).toHaveValue("Test");
   if (process.env.POSE_SCREENSHOT)
     await page.screenshot({
       path: "shared/imoBridge-synthetic-palm.png",

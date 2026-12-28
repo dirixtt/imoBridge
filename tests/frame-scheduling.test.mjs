@@ -86,6 +86,10 @@ test("synthetic video skips queued frames, counts completions and ignores pre-pa
   await present(40);
   reply(2);
   assert.deepEqual(seen, [140, 220, 4140]);
+  advance(1960);
+  assert.equal(latest.fps, 0.5);
+  assert.equal(latest.rates.received, 0.5);
+  assert.equal(latest.rates.preview, 0.5);
   tracker.dispose();
   assert.equal(callback, null);
 });

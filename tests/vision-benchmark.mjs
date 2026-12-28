@@ -2,7 +2,8 @@
 import { chromium } from "@playwright/test";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
-const usePalm = process.env.PALM_FIXTURE === "1";
+const pair = process.env.PALM_FIXTURE === "2";
+const usePalm = pair || process.env.PALM_FIXTURE === "1";
 const url = new URL(process.env.BENCH_URL || "http://127.0.0.1:3000/");
 if (!["localhost", "127.0.0.1"].includes(url.hostname))
   throw Error("Local benchmark only");
@@ -25,6 +26,14 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
+  const renderer = await page.context().newCDPSession(page);
+  await renderer.send("Performance.enable");
+  const main = async () =>
+    Object.fromEntries(
+      (await renderer.send("Performance.getMetrics")).metrics.map(
+        ({ name, value }) => [name, value],
+      ),
+    );
   await page.addInitScript(() => {
     window.times = [];
     window.Worker = class extends Worker {
@@ -60,10 +69,24 @@ try {
   await page.goto(url.href);
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
-    await page.evaluate(() => {
+    await page.evaluate((pair) => {
       navigator.mediaDevices.getUserMedia = async () => {
         const canvas = document.createElement("canvas");
         window.palm(canvas, 0.9);
+        if (pair) {
+          const source = document.createElement("canvas");
+          window.palm(source, 0.88);
+          const context = canvas.getContext("2d");
+          context.resetTransform();
+          context.fillStyle = "#475462";
+          context.fillRect(0, 0, 640, 480);
+          // Two mirrored copies of the same original synthetic drawing.
+          for (let i = 0; i < 2; i++) {
+            context.drawImage(source, 100, 0, 440, 480, 6, 72, 308, 336);
+            context.translate(640, 0);
+            context.scale(-1, 1);
+          }
+        }
         const stream = canvas.captureStream(24);
         const ctx = canvas.getContext("2d");
         ctx.resetTransform();
@@ -74,7 +97,7 @@ try {
         }, 42);
         return stream;
       };
-    });
+    }, pair);
   }
   await page.locator(".intro button").click();
   await page.waitForFunction(
@@ -86,6 +109,8 @@ try {
     undefined,
     { timeout: 90000 },
   );
+  const warmup = await page.evaluate(() => window.times[0].worker);
+  const startMain = await main();
   const before = await cpu();
   const stats = await page.evaluate(
     async (ms) => {
@@ -118,6 +143,7 @@ try {
     Number(process.env.BENCH_MS || 12000),
   );
   const after = await cpu();
+  const endMain = await main();
   const cpuSeconds = [...after].reduce(
     (s, [id, t]) => s + (before.has(id) ? Math.max(0, t - before.get(id)) : 0),
     0,
@@ -167,7 +193,7 @@ try {
   console.log(
     JSON.stringify({
       browser: browser.version(),
-      synthetic: usePalm ? "palm" : "camera",
+      synthetic: pair ? "pair" : usePalm ? "palm" : "camera",
       resolution: [stats.width, stats.height],
       seconds: +seconds.toFixed(2),
       trackSetting: stats.requested,
@@ -175,6 +201,13 @@ try {
       receivedFps: rate(stats.received),
       previewFps: rate(stats.preview),
       analysisFps: rate(rows.length),
+      firstWorkerMs: +warmup.toFixed(2),
+      both: rows.filter((r) => r.hands === 2).length,
+      mainMsPerFrame: +(
+        ((endMain.TaskDuration - startMain.TaskDuration) * 1000) /
+        rows.length
+      ).toFixed(2),
+      layouts: endMain.LayoutCount - startMain.LayoutCount,
       detected: rows.filter((r) => r.hands).length,
       total: rows.length,
       inputWidths: [...new Set(rows.map((r) => r.width))],
