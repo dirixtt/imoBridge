@@ -1482,3 +1482,19 @@ footer button:disabled {
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+
+.uz-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px clamp(14px, 3vw, 22px) 12px;
+}
+.uz-review strong {
+  color: #163c83;
+  overflow-wrap: anywhere;
+}
+.uz-review button {
+  font-size: 14px;
+  min-height: 44px;
+}

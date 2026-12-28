@@ -5,8 +5,8 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 ## [Test UzSL Beta](https://imobridge.vercel.app)
 
 1. Open **20 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
-2. Close the list, select **UzSL · Beta**, start the camera and wait for the ready message. Show one complete movement at a natural pace, then move both hands out of view for about half a second.
-3. A stable match adds one Uzbek dictionary title to the editable message. Compare the latest 12 recognized signs below the camera with your draft, edit it or undo mistakes. Clearing the draft, switching modes or stopping the camera clears the source strip. An uncertain result leaves the text unchanged. Move your hands out of view between signs, including intentional repeats. Speech always requires a separate action.
+2. Close the list, select **UzSL · Beta**, start the camera and wait for the ready message. Show one complete movement at a natural pace, then move both hands out of view for about half a second. If a hand stays visible, choose **Ishorani yakunlash** to check the sign now.
+3. A stable match adds one Uzbek dictionary title to the editable message. Compare the latest 12 recognized signs below the camera with your draft, edit it or undo mistakes. Clearing the draft, switching modes or stopping the camera clears the source strip. A possible dictionary match waits for **Matnga qo‘shish** or **O‘tkazib yuborish**. Without confirmation it leaves the text unchanged. Move your hands out of view between signs, including intentional repeats. Speech always requires a separate action.
 
 See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
 

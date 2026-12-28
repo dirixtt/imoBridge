@@ -163,7 +163,7 @@
   "dBusy": "Avval ovoz yoki diktovkani to‘xtating.",
   "uzWords": "ishora",
   "uzSource": "Oxirgi tanilgan ishoralar",
-  "uzInstruction": "Bitta ishorani ko‘rsating, so‘ng qo‘llaringizni yarim soniyaga kadrdan chiqaring. So‘z avtomatik qo‘shiladi. Natijani tekshiring.",
+  "uzInstruction": "SHAROIT PLYUS lug‘atidan bitta ishorani ko‘rsating. Qo‘llaringizni yarim soniyaga kadrdan chiqaring yoki «Ishorani yakunlash»ni bosing. Keyingi ishoradan oldin qo‘llaringizni kadrdan chiqaring.",
   "uzInfo": "Tajriba modeli xato qilishi mumkin. Har bir so‘z SHAROIT PLYUS saytidagi namunani ochadi. Uzluksiz tarjima qo‘llanmaydi.",
   "uzRetry": "Qayta urinish",
   "dSupported": "UzSL · Tajriba",
@@ -175,6 +175,12 @@
     "release": "Qo‘llaringizni kadrdan chiqaring.",
     "unknown": "Ishora aniqlanmadi. Qayta urinib ko‘ring.",
     "checking": "Ishora tekshirilmoqda…",
-    "added": "UzSL · Matnga qo‘shildi"
-  }
+    "added": "UzSL · Matnga qo‘shildi",
+    "short": "Kadrlar kam. Ishorani sekinroq takrorlang.",
+    "interrupted": "Video uzildi. Ishorani boshidan takrorlang.",
+    "suggestion": "Lug‘atdan taxminiy variant. Qo‘shishdan oldin tekshiring."
+  },
+  "uzFinish": "Ishorani yakunlash",
+  "uzAccept": "Matnga qo‘shish",
+  "uzDismiss": "O‘tkazib yuborish"
 }

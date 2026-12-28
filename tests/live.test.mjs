@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   packHands,
-  agreedLabel,
+  resolveTitle,
   IsolatedSigns,
 } from "../packages/recognition/live.ts";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
@@ -25,7 +25,7 @@ test("one movement followed by neutral emits exactly one group, then permits a r
   const events = [];
   for (let i = 0; i < 56; i++) {
     const r = gate.push(i * 125, i % 28 < 17 ? frame(i) : blank);
-    if (Array.isArray(r)) events.push(r);
+    if (r && typeof r !== "string") events.push(r.samples);
   }
   assert.equal(events.length, 2);
   assert.equal(events[0].length, 3);
@@ -47,7 +47,7 @@ test("no words from idle hands, short motion, empty frames or interrupted clips"
                 ? frame(i)
                 : blank;
     const r = gate.push(i * 125 + (i < 53 ? 0 : 1200), x);
-    assert.equal(Array.isArray(r), false);
+    assert.ok(!r || typeof r === "string");
   }
   gate.reset();
   assert.equal(gate.push(0, frame(0)), "collecting");
@@ -59,7 +59,18 @@ test("decision rejects background, low score, dissimilar, unstable and invalid o
     return { logits, similarity: logits.map(() => sim) };
   }
   const a = result(2);
-  assert.equal(agreedLabel([a, a, a], policy), "Rahmat");
+  assert.deepEqual(resolveTitle([a, a, a], policy, false), { word: "Rahmat" });
+  assert.deepEqual(resolveTitle([a, a, a], policy, true), {
+    suggestion: "Rahmat",
+  });
+  assert.deepEqual(resolveTitle([a, a, result(2, 4)], policy, false), {
+    suggestion: "Rahmat",
+  });
+  assert.equal(
+    resolveTitle([a, result(2, 4), result(2, 4)], policy, false),
+    null,
+  );
+  assert.equal(resolveTitle([a, a, result(2, 14, 0.91)], policy, true), null);
   for (const r of [
     result(0),
     result(1),
@@ -68,7 +79,51 @@ test("decision rejects background, low score, dissimilar, unstable and invalid o
     result(2, NaN),
     result(2, 10, Infinity),
   ]) {
-    assert.equal(agreedLabel([a, r, a], policy), null);
+    assert.equal(resolveTitle([a, r, a], policy, false), null);
   }
-  assert.equal(agreedLabel([a], policy), null);
+  assert.equal(resolveTitle([a], policy, false), null);
+});
+
+test("slow camera preserves endpoints in milliseconds instead of dropping two whole frames", () => {
+  const g = new IsolatedSigns(policy);
+  for (let i = 0; i < 12; i++) g.push(i * 333, frame(i));
+  const result = g.complete();
+  assert.equal(result.reviewOnly, false);
+  assert.equal(result.samples.length, 3);
+  for (const [i, seq] of result.samples.entries()) {
+    const last = 11 - Math.round((i * 125) / 333);
+    assert.deepEqual(seq.slice(-86), frame(last));
+    assert.deepEqual(seq.slice(0, 86), frame(0));
+  }
+  assert.notDeepEqual(result.samples[0], result.samples[1]);
+  assert.notDeepEqual(result.samples[1], result.samples[2]);
+});
+test("sparse real observations are review only and brief flickers never go to inference", () => {
+  for (const [count, ms, expected] of [
+    [5, 333, "short"],
+    [6, 125, "short"],
+    [6, 333, true],
+    [9, 200, true],
+    [10, 125, false],
+  ]) {
+    const g = new IsolatedSigns(policy);
+    for (let i = 0; i < count; i++) g.push(i * ms, frame(i));
+    const r = g.complete();
+    assert.equal(typeof r === "string" ? r : r.reviewOnly, expected);
+  }
+});
+test("manual ending and interruptions require neutral and cannot double insert", () => {
+  for (const manual of [true, false]) {
+    const g = new IsolatedSigns(policy);
+    for (let i = 0; i < 15; i++) g.push(i * 125, frame(i));
+    if (manual) assert.equal(g.complete().samples.length, 3);
+    else assert.equal(g.push(3000, frame(0)), "interrupted");
+    assert.equal(g.complete(), null);
+    for (let i = 0; i < 15; i++)
+      assert.equal(g.push(3250 + i * 125, frame(i)), null);
+    for (let i = 0; i < 3; i++)
+      assert.equal(g.push(5250 + i * 125, blank), null);
+    assert.equal(g.push(5625, blank), "ready");
+    assert.equal(g.push(5750, frame(0)), "collecting");
+  }
 });

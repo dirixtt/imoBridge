@@ -163,7 +163,7 @@
   "dBusy": "Stop playback or dictation first.",
   "uzWords": "signs",
   "uzSource": "Recent recognized signs",
-  "uzInstruction": "Show one sign, then move your hands out of frame for half a second. Check each word added automatically.",
+  "uzInstruction": "Show one SHAROIT PLYUS sign. Move your hands out of view for half a second or select “Finish sign”. Move your hands out of view before the next sign.",
   "uzInfo": "This experimental model may make mistakes. Choose a word to view the demonstration on SHAROIT PLYUS. Continuous translation is unavailable.",
   "uzRetry": "Retry",
   "dSupported": "UzSL · Experimental",
@@ -175,6 +175,12 @@
     "release": "Move your hands out of frame.",
     "unknown": "Sign unclear. Please try again.",
     "checking": "Checking sign…",
-    "added": "UzSL · Added to text"
-  }
+    "added": "UzSL · Added to text",
+    "short": "Too few frames. Repeat the sign more slowly.",
+    "interrupted": "Video interrupted. Repeat the whole sign.",
+    "suggestion": "Possible dictionary match. Check before adding."
+  },
+  "uzFinish": "Finish sign",
+  "uzAccept": "Add to text",
+  "uzDismiss": "Skip"
 }

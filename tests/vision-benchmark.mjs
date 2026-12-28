@@ -74,6 +74,7 @@ try {
               window.boot.first ??= performance.now() - window.epoch;
             if (data.type === "result")
               window.times.push({
+                captured,
                 compute: data.computeMs,
                 sent,
                 worker: performance.now() - sent,
@@ -124,7 +125,7 @@ try {
     () =>
       window.times.length >= 8 &&
       !!document.querySelector(
-        "[data-phase=ready],[data-phase=collecting],[data-phase=release]",
+        "[data-phase=ready],[data-phase=collecting],[data-phase=release],[data-phase=interrupted]",
       ),
     undefined,
     { timeout: 90000 },
@@ -155,6 +156,7 @@ try {
         received: quality() - total,
         preview,
         requested: track.getSettings().frameRate,
+        phase: document.querySelector("[data-phase]")?.dataset.phase,
         rows: window.times.slice(),
         width: v.videoWidth,
         height: v.videoHeight,
@@ -187,7 +189,7 @@ try {
     () =>
       window.times.length > 0 &&
       !!document.querySelector(
-        "[data-phase=ready],[data-phase=collecting],[data-phase=release]",
+        "[data-phase=ready],[data-phase=collecting],[data-phase=release],[data-phase=interrupted]",
       ),
     undefined,
     { timeout: 90000 },
@@ -249,6 +251,18 @@ try {
       receivedFps: rate(stats.received),
       previewFps: rate(stats.preview),
       analysisFps: rate(rows.length),
+      // Averages hide stalls that can interrupt a single dictionary sign.
+      endPhase: stats.phase,
+      gapsOverLimit: rows
+        .slice(1)
+        .filter((row, i) => row.captured - rows[i].captured > policy.gapMs)
+        .length,
+      captureIntervalMs:
+        rows.length > 1
+          ? quantiles(
+              rows.slice(1).map((row, i) => row.captured - rows[i].captured),
+            )
+          : null,
       visionReadyMs: Math.round(boot.vision),
       firstResultMs: Math.round(boot.first),
       uzslReadyMs: Math.round(boot.uzsl),

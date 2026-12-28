@@ -2,13 +2,11 @@ import { test, expect } from "@playwright/test";
 
 // Synthetic camera and injected worker replies only. Tests the real segment
 // gate, UI and pause boundary, not the model's recognition quality.
-test("synthetic signs preserve source words and discard results across a pause", async ({
-  page,
-}) => {
+async function injectWorkers(page) {
   await page.addInitScript(() => {
     window.fixture = { loads: 0, closed: 0, frames: 0, replies: 0 };
     const state = window.fixture;
-    // Give the synthetic sequence a deterministic 8 Hz capture clock. A host
+    // Use a deterministic synthetic capture clock. A host
     // stall over 550 ms would otherwise split one fixture into two gestures.
     // Wall-clock capture and stalled inputs are covered in browser.spec.mjs.
     let capture = performance.now();
@@ -34,11 +32,12 @@ test("synthetic signs preserve source words and discard results across a pause",
           return;
         }
         if (frame) {
-          capture += 125;
+          capture += state.period ?? 125;
           frame.close();
           const hands = [];
-          if (state.frames > 0) {
-            const x = 0.2 + 0.04 * (state.frames-- % 9);
+          if (state.frames > 0 || state.hold) {
+            const x = 0.2 + 0.04 * (state.frames % 9);
+            if (state.frames > 0) state.frames--;
             hands.push({
               side: "Right",
               confidence: 1,
@@ -73,6 +72,11 @@ test("synthetic signs preserve source words and discard results across a pause",
       }
     };
   });
+}
+test("synthetic signs preserve source words and discard results across a pause", async ({
+  page,
+}) => {
+  await injectWorkers(page);
   await page.goto("/");
   const draft = page.locator(".entry textarea");
   const source = page.locator(".uz-source li");
@@ -108,4 +112,64 @@ test("synthetic signs preserve source words and discard results across a pause",
   await expect(source).toHaveCount(0);
   await page.locator(".live-controls .secondary").click();
   await expect.poll(() => page.evaluate(() => window.fixture.closed)).toBe(1);
+});
+
+test("sparse dictionary matches require review and a manual end waits for neutral", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.setViewportSize({ width: 350, height: 780 });
+  await page.goto("/");
+  await page.locator("nav select").selectOption("ru");
+  const draft = page.locator(".entry textarea");
+  const source = page.locator(".uz-source li");
+  await draft.fill("Test");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 30000,
+  });
+  const sparse = () =>
+    page.evaluate(() => {
+      Object.assign(window.fixture, {
+        replies: 1,
+        period: 333,
+        id: 2,
+        frames: 7,
+      });
+    });
+  await sparse();
+  const candidate = page.locator(".uz-review strong");
+  await expect(candidate).toHaveText("Rahmat");
+  await expect(draft).toHaveValue("Test");
+  await expect(source).toHaveCount(0);
+  await page.locator(".uz-review .test").click();
+  await expect(candidate).toHaveCount(0);
+  await expect(draft).toHaveValue("Test");
+  await sparse();
+  await expect(candidate).toHaveText("Rahmat");
+  await draft.fill("Test!");
+  await page.locator(".uz-review .primary").click();
+  await expect(draft).toHaveValue("Test! Rahmat");
+  await expect(source).toHaveText(["Rahmat"]);
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      period: 125,
+      id: 3,
+      frames: 15,
+      hold: true,
+    }),
+  );
+  await page.waitForFunction(() => window.fixture.frames === 0);
+  await page.getByRole("button", { name: "Завершить жест" }).click();
+  await expect(draft).toHaveValue("Test! Rahmat Yordam");
+  await expect(source).toHaveText(["Rahmat", "Yordam"]);
+  await page.evaluate(() =>
+    Object.assign(window.fixture, { hold: false, frames: 15 }),
+  );
+  await page.waitForFunction(() => window.fixture.frames === 0);
+  await expect(page.locator("[data-phase=added]")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await page.locator(".live-controls .secondary").click();
 });

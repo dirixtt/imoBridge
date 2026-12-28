@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { preparePilot } from "../packages/recognition/pilot.ts";
-import { agreedLabel, IsolatedSigns } from "../packages/recognition/live.ts";
+import { resolveTitle, IsolatedSigns } from "../packages/recognition/live.ts";
 const base = "private/uzsl-v2/";
 const contract = JSON.parse(
   readFileSync("packages/recognition/uzsl-model.json"),
@@ -98,9 +98,13 @@ print(json.dumps([[r['entry'],r['title'] if r['role']=='target' else None,np.loa
       let i = 0;
       for (const row of [...frames, ...Array(6).fill(new Float32Array(86))]) {
         const event = gate.push(i++ * 125, Float32Array.from(row));
-        if (Array.isArray(event)) {
-          const word = agreedLabel(await infer(event), contract);
-          if (word) words.push(word);
+        if (event && typeof event !== "string") {
+          const decision = resolveTitle(
+            await infer(event.samples),
+            contract,
+            event.reviewOnly,
+          );
+          if (decision && "word" in decision) words.push(decision.word);
         }
       }
       if (words.length === 1 && words[0] === label) correct++;

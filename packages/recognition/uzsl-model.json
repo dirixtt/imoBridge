@@ -90,6 +90,14 @@
   "stable": 3,
   "neutralMs": 375,
   "gapMs": 550,
+  "decisionVersion": "time-v1",
+  "review": {
+    "minFrames": 6,
+    "sparseSimilarity": 0.92,
+    "minDurationMs": 1000,
+    "confidence": 0.6,
+    "similaritySlack": 0.06
+  },
   "sha256": "53be913dd4473c940ae12b420467585d70417cec1ea7b3a65be3ca39e094de8a",
   "opset": 17
 }
