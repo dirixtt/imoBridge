@@ -95,6 +95,8 @@
   "inputRate": "Video",
   "previewRate": "Ko‘rish",
   "prepareRate": "Kadrni tayyorlash",
+  "bodyRate": "Tana holatini bir marta aniqlash",
+  "firstFrame": "Birinchi kadr tahlili",
   "analysisRate": "Tahlil",
   "handsCount": "Qo‘llar",
   "micHint": "Nutq qurilmangizda matnga aylanadi",

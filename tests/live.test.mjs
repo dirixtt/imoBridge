@@ -183,3 +183,15 @@ test("a long interval can only yield a reviewed sign and a real stall cancels it
     else assert.equal(g.complete().reviewOnly, delay > 0);
   }
 });
+
+test("two empty frames across a stall do not release a manually finished sign", () => {
+  const gate = new IsolatedSigns(policy);
+  for (let i = 0; i < 16; i++) gate.push(i * 125, frame(i));
+  assert.ok(gate.complete().samples);
+  assert.equal(gate.push(2000, blank), null);
+  assert.equal(gate.push(3400, blank), null);
+  assert.equal(gate.push(3525, frame(4)), null);
+  assert.equal(gate.push(3650, blank), null);
+  assert.equal(gate.push(4025, blank), "ready");
+  assert.equal(gate.push(4100, frame(0)), "collecting");
+});

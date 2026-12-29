@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Activity,
   FlipHorizontal2,
@@ -24,6 +24,20 @@ import { HandArt } from "./hand";
 
 type Summary = Omit<Tracking, "hands" | "anchors"> & { count: number };
 const loading: Summary = { fps: null, count: 0, status: "loading" };
+
+// Native dialogs live in different panels. Watch their open attribute so
+// Escape, cancel and programmatic close follow the same capture boundary.
+function watchDialogs(update: () => void) {
+  const observer = new MutationObserver(update);
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["open"],
+    subtree: true,
+  });
+  return () => observer.disconnect();
+}
+const dialogOpen = () => !!document.querySelector("dialog[open]");
+const noDialog = () => false;
 
 function summarize(old: Summary, frame: Tracking): Summary {
   const count = frame.hands.filter(Boolean).length;
@@ -71,6 +85,10 @@ export function CameraPanel({
   const [ratio, setRatio] = useState(4 / 3);
   const [suspended, setSuspended] = useState(false);
   const active = state === "live" || state === "paused";
+  const covered = useSyncExternalStore(watchDialogs, dialogOpen, noDialog);
+  const analyzing = state === "live" && !hidden && !covered;
+  const timing =
+    metrics.fps !== null && metrics.fps < 8 ? metrics.rates?.timing : undefined;
   const opening = state === "opening";
   const isError = !active && !opening && state !== "off";
   function stop(next: CameraState = "off") {
@@ -133,8 +151,8 @@ export function CameraPanel({
     selectUzsl(next);
   }
   useEffect(() => {
-    tracker.current?.enable(state === "live" && !hidden);
-  }, [hidden, state, uzsl, contextual]);
+    tracker.current?.enable(analyzing);
+  }, [analyzing, active, uzsl, contextual]);
   async function start() {
     if (!window.isSecureContext) return stop("insecure");
     if (!navigator.mediaDevices?.getUserMedia) return stop("unsupported");
@@ -220,13 +238,13 @@ export function CameraPanel({
             {isError ? t.off : t[state]}
           </span>
           <span className="fps">
-            {state === "live" && !hidden && metrics.status === "ready" && (
+            {analyzing && metrics.status === "ready" && (
               <span>
                 {t.handsCount} {metrics.count}/2
               </span>
             )}
             <Activity size={16} />
-            {state === "live" && !hidden ? (metrics.fps ?? "—") : "—"} FPS
+            {analyzing ? (metrics.fps ?? "—") : "—"} FPS
           </span>
         </div>
         {!active && !opening && (
@@ -280,7 +298,7 @@ export function CameraPanel({
           </div>
         )}
       </div>
-      {state === "live" && !hidden && metrics.rates && (
+      {analyzing && metrics.rates && (
         <div className="camera-rates">
           <span>
             {t.inputRate} <b>{metrics.rates.received ?? "—"}</b> FPS
@@ -293,10 +311,21 @@ export function CameraPanel({
             {metrics.rates.analysisMs !== null &&
               ` · ${metrics.rates.analysisMs} ms`}
           </span>
-          {metrics.fps !== null && metrics.fps < 8 && metrics.rates.timing && (
+          {timing && (
             <span className="w-full text-center">
-              {t.prepareRate} <b>{metrics.rates.timing.prepareMs}</b> ms ·
-              MediaPipe <b>{metrics.rates.timing.computeMs}</b> ms
+              {t.prepareRate} <b>{timing.prepareMs}</b> ms · MediaPipe{" "}
+              <b>{timing.computeMs}</b> ms
+            </span>
+          )}
+          {timing?.context && (
+            <span className="w-full text-center">
+              {t.handsCount} <b>{timing.context.handsMs}</b> ms · {t.bodyRate}{" "}
+              <b>{timing.context.bodyMs}</b> ms
+            </span>
+          )}
+          {timing?.firstMs !== undefined && (
+            <span className="w-full text-center">
+              {t.firstFrame} <b>{timing.firstMs}</b> ms
             </span>
           )}
           {metrics.fps !== null && metrics.fps < 8 && (
@@ -379,7 +408,7 @@ export function CameraPanel({
             contextual={contextual}
             t={t}
             sessionOpen={active && metrics.status === "ready"}
-            active={state === "live" && !hidden && metrics.status === "ready"}
+            active={analyzing && metrics.status === "ready"}
             receiver={receiver}
             message={message}
             edit={edit}
@@ -391,13 +420,8 @@ export function CameraPanel({
         t={t}
         message={message}
         edit={edit}
-        pose={!uzsl && state === "live" && !hidden ? metrics.pose : undefined}
-        fallback={
-          state === "live" &&
-          !hidden &&
-          metrics.status === "ready" &&
-          !metrics.pose
-        }
+        pose={!uzsl && analyzing ? metrics.pose : undefined}
+        fallback={analyzing && metrics.status === "ready" && !metrics.pose}
         resolve={(repeat) => {
           tracker.current?.resolvePose(repeat);
           report((old) => ({

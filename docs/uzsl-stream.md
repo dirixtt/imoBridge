@@ -1,6 +1,6 @@
-# Rolling sign review · stream-v3
+# Rolling sign review · stream-v4
 
-Version 3 adds [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
+Version 4 checks the start and end of hand absence on each tracker reply. It keeps the 8 Hz model input and thresholds from version 3. Version 3 added [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
 
 This opt-in experiment spots sequences of isolated dictionary titles. It works locally with the existing 20-title hands or face/shoulder model. No new weights or vocabulary. The default isolated gesture mode and personal shortcuts retain their previous policies.
 
@@ -66,3 +66,16 @@ Run `node tests/stream-benchmark.mjs` at each revision with the same script. Nod
 | v1 | 38 | 248 | 10 | 6.97 / 12.75 |
 
 Most of the wall time in live capture remains in MediaPipe. See [camera measurements](camera-performance.md) for a separate full-pipeline comparison.
+
+## Release timing
+
+The previous gate sampled hand presence on the same 8 Hz schedule used for classification. When the tracker produced 10–15 FPS, it could discard the first or last blank frame of a complete release. It could also discard a brief hand return, joining two short absences into one long one. Both gates now observe each valid capture timestamp before sampling motion. They keep the 375 ms threshold. The isolated gate restarts the release timer after a stall over 1100 ms, even while locked after a manual end.
+
+Run `node --test tests/neutral.test.mjs tests/live.test.mjs tests/stream.test.mjs`. Compare the same synthetic fixtures at 19245eb and this release. For each of six frame rates, vary the first movement from 24 through 53 observations. Each row represents 180 trials **per mode**. Isolated mode counts completed segments. Rolling review uses simulated model outputs to count proposed titles.
+
+| Expected behavior | Isolated before → after | Rolling before → after |
+| --- | ---: | ---: |
+| Two segments after at least 375 ms with both hands absent | 75 → 180 | 75 → 180 |
+| One segment when a brief hand return interrupts the pause | 146 → 180 | 146 → 180 |
+
+The real ONNX classifiers and phase verifier also replayed three authorized SHAROIT PLYUS training examples (Salomlashish, Rahmat and Yordam) in network-isolated Chromium. Repeating each with five generated empty observations at 100 ms intervals yielded the correct title twice in both modes and both models before and after the change. The rolling checks for forward and swapped word order, double speed, reversal and deliberate repeat also passed at both revisions. These fitted examples show no change and cannot establish accuracy on unseen signers. All three temporary track arrays and transient media from this replay were removed.

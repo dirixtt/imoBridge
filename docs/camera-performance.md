@@ -12,7 +12,22 @@ Keep the camera panel visible and wait for the model to load. Compare several tw
 
 Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on localhost. Set `BENCH_URL` to the local address and `CHROMIUM_PATH` to a Chromium executable if needed. Run `npm run bench:vision` with `PALM_FIXTURE=1` for a generated static palm and again without it for Chromium's generated camera. Use the same benchmark script for both builds. No real camera, microphone or call is used.
 
-Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
+Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
+
+## 2026-12-29 • Release timing and modal dialogs
+
+Compared 19245eb with time-v3 using the same phase model and generated 640 × 480 moving palms. Chromium 156, two shared logical CPUs, 12 seconds each in the order shown. Set PALM_FIXTURE=2, MOVE_PALM=1 and ROLLING=1. Milliseconds show median / p95 per invocation. All 501 analyzed frames had both palms detected. No interval exceeded 550 ms.
+
+| Build | Input FPS | Preview FPS | Analysis FPS | CPU % | MediaPipe ms | Live ONNX ms | First tracking reply ms |
+| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |
+| Before | 23.67 | 23.58 | 9.58 | 130 | 97.5 / 134.6 | 7.9 / 19.3 | 696 |
+| After | 23.58 | 23.42 | 10.83 | 128 | 87.8 / 109.8 | 7.4 / 14.2 | 943 |
+| After | 23.75 | 23.75 | 10.08 | 129 | 95.5 / 120.7 | 6.8 / 18.7 | 1005 |
+| Before | 23.83 | 23.83 | 11.25 | 127 | 85.2 / 107.8 | 5.5 / 14.0 | 864 |
+
+Active analysis averaged 10.42 → 10.46 FPS with CPU at 128.5% in both cases. This is within run-to-run variation. With CONTEXT=1 a separate run measured 8.67 FPS and 43.5 / 63.7 ms per pose invocation. The generated scene has no real body and did not support live context classification. The low-FPS panel now separates hand and body costs and reports the first tracking reply. Cold tracking can take a second. Sustained 1 FPS on a phone remains unverified. Moving classification to a server would leave most of the measured processing on the device.
+
+With DICTIONARY=1 and BENCH_MS=7000, the hand model performed 78 → 0 extra analyses and CPU fell from 119% to 22%. With CONTEXT=1 the corresponding figures were 65 → 0 and 121% → 23%. Video preview stayed above 23 FPS. After closing the dictionary, tracking resumed in 148 and 211 ms respectively. Modal dialogs keep the preview live, discard incomplete signs and suspend tracking until closed. A manual pause remains in effect.
 
 ## 2026-12-29 • Interruption handling and scan reuse
 

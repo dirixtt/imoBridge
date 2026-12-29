@@ -40,7 +40,12 @@ export type Tracking = {
     received: number | null;
     preview: number | null;
     analysisMs: number | null;
-    timing?: { prepareMs: number; computeMs: number };
+    timing?: {
+      prepareMs: number;
+      computeMs: number;
+      context?: { handsMs: number; bodyMs: number };
+      firstMs?: number;
+    };
   };
   hands: (Point[] | null)[];
   anchors?: Anchor[];
@@ -55,6 +60,7 @@ type Reply =
       type: "result";
       anchors?: Anchor[];
       computeMs?: number;
+      bodyMs?: number;
       hands: Detection[];
       poses: Prediction[];
       epoch: number;
@@ -93,6 +99,10 @@ export function trackVideo(
     captureMs = 0,
     prepareTotal = 0,
     computeTotal = 0,
+    bodyTotal = 0,
+    bodyRuns = 0,
+    firstResult = true,
+    firstMs: number | undefined,
     timed = 0,
     elapsed = 0;
   let current: Tracking = { status: "loading", hands: [], fps: null };
@@ -118,6 +128,18 @@ export function trackVideo(
                 timing: {
                   prepareMs: Math.round((prepareTotal * 10) / timed) / 10,
                   computeMs: Math.round((computeTotal * 10) / timed) / 10,
+                  // The body graph runs less often. Report cost per invocation.
+                  ...(bodyRuns
+                    ? {
+                        context: {
+                          handsMs: Math.round(
+                            (computeTotal - bodyTotal) / timed,
+                          ),
+                          bodyMs: Math.round(bodyTotal / bodyRuns),
+                        },
+                      }
+                    : {}),
+                  ...(firstMs !== undefined ? { firstMs } : {}),
                 },
               }
             : {}),
@@ -128,7 +150,8 @@ export function trackVideo(
     started = now;
     received = frames;
     preview = completed = elapsed = 0;
-    prepareTotal = computeTotal = timed = 0;
+    prepareTotal = computeTotal = timed = bodyTotal = bodyRuns = 0;
+    firstMs = undefined;
   }
   function startMeter() {
     clearInterval(interval);
@@ -297,6 +320,8 @@ export function trackVideo(
         void pump();
         return;
       }
+      const cold = firstResult;
+      firstResult = false;
       if (data.epoch !== epoch) {
         void pump();
         return;
@@ -310,6 +335,15 @@ export function trackVideo(
       ) {
         prepareTotal += captureMs;
         computeTotal += data.computeMs;
+        if (
+          typeof data.bodyMs === "number" &&
+          data.bodyMs >= 0 &&
+          data.bodyMs <= data.computeMs
+        ) {
+          bodyTotal += data.bodyMs;
+          bodyRuns++;
+        }
+        if (cold) firstMs = Math.round(data.computeMs);
         timed++;
       }
       elapsed += performance.now() - captured;

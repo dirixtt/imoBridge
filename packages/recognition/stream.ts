@@ -11,7 +11,7 @@ import {
 import { motionIssue, type MotionIssue } from "./phases.ts";
 import { pilotWidth } from "./pilot.ts";
 
-// stream-v3 uses the same 8 Hz clock and three endings as time-v2.
+// stream-v4 uses the same 8 Hz clock and three endings as time-v3.
 // Search once per window, then verify only the best plausible interval.
 const spans = [1375, 1875, 2375, 2875, 3875, 4875, 5875, 7875, 9875];
 type Scan = { windows: Observation[][]; end: number; terminal: boolean };
@@ -96,9 +96,8 @@ export class RollingSigns {
       return "interrupted";
     }
     this.last = time;
-    if (time < this.due) return;
-    const period = 1000 / this.policy.fps;
-    this.due = Math.max(time, this.due + period / 2) + period / 2;
+    // Observe both edges of neutral before throttling classifier input.
+    // Otherwise a complete release or a brief return can fall between samples.
     const present = !!(row[42] || row[85]);
     if (!present) {
       if (!Number.isFinite(this.empty)) this.empty = time;
@@ -116,9 +115,11 @@ export class RollingSigns {
       // Never join two sides of an observed neutral interval.
       this.reset();
       this.last = time;
-      this.due = time + period;
     }
     this.empty = -Infinity;
+    if (time < this.due) return;
+    const period = 1000 / this.policy.fps;
+    this.due = Math.max(time, this.due + period / 2) + period / 2;
     this.atEnd = undefined;
     const prev = this.rows.at(-1);
     // All overlapping intervals share these adjacent motion tests.

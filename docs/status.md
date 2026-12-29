@@ -55,3 +55,7 @@ Preserved duplicate suppression through tracking stalls and missing body referen
 ## 2026-12-29 • Motion direction and phase order
 
 Added the [shared local motion verifier](uzsl-phases.md). On 22 training examples reversed in time, rolling triggers fell from nine to zero with hands and eight to zero with context. Both retained 20/22 matches at ordinary speed. Reordered segments still cause errors, and double-speed rolling hand matches fell from 19 to 18. The 35 temporary arrays were removed. Both builds, lint, type checking, 58 unit and 27 distinct browser checks passed. Next, evaluate natural direction contrasts and real phone timing on new signers before making accuracy claims.
+
+## 2026-12-29 • Release timing and dictionary performance
+
+Both modes now check pauses between model samples. On generated 10–15 FPS sequences, correct repeat separation improved from 75 to 180 out of 180 cases per mode. Brief hand returns prevented unintended splits in 180 cases, up from 146. Replays of three authorized training examples were unchanged. All three temporary captures and arrays were removed. Opening a dialog pauses analysis while keeping the preview live. See [release checks](uzsl-stream.md#release-timing) and [CPU measurements](camera-performance.md). Lint, type checking, both builds, 63 unit tests, 28 browser tests and three parity checks passed. Next, address reordered movement in rolling review and evaluate on independent signers.

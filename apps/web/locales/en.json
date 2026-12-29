@@ -95,6 +95,8 @@
   "inputRate": "Input",
   "previewRate": "Preview",
   "prepareRate": "Frame preparation",
+  "bodyRate": "Pose per check",
+  "firstFrame": "First frame analysis",
   "analysisRate": "Analysis",
   "handsCount": "Hands",
   "micHint": "Speech is recognized on this device",

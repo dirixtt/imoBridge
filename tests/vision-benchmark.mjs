@@ -1,7 +1,12 @@
 // Local Chromium benchmark. Uses only generated video and synthetic tensors.
 import { chromium } from "@playwright/test";
-import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
+import baseline from "../packages/recognition/uzsl-model.json" with { type: "json" };
+import context from "../packages/recognition/uzsl-context.json" with { type: "json" };
+import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
+const contextual = process.env.CONTEXT === "1";
+const dictionary = process.env.DICTIONARY === "1";
+const policy = contextual ? context : baseline;
 const rolling = process.env.ROLLING === "1";
 const moving = process.env.MOVE_PALM === "1";
 const pair = process.env.PALM_FIXTURE === "2";
@@ -97,6 +102,8 @@ try {
                 direct,
                 captured,
                 compute: data.computeMs,
+                body: data.bodyMs,
+                anchors: data.anchors?.length ?? 0,
                 sent,
                 worker: performance.now() - sent,
                 prepare: sent - captured,
@@ -157,17 +164,24 @@ try {
     );
   }
   if (rolling) await page.locator(".stream-control input").check();
+  if (contextual) await page.locator(".context-controls input").check();
   await page.locator(".intro button").click();
   await page.waitForFunction(
     () =>
       window.times.length >= 8 &&
       !!document.querySelector(
-        "[data-phase=ready],[data-phase=collecting],[data-phase=release],[data-phase=interrupted]",
+        "[data-phase=ready],[data-phase=collecting],[data-phase=release],[data-phase=interrupted],[data-phase=framing]",
       ),
     undefined,
     { timeout: 90000 },
   );
   const warmup = await page.evaluate(() => window.times[0].worker);
+  if (dictionary) {
+    await page.locator(".uz-list").click();
+    await page.locator(".uz-dialog[open]").waitFor();
+    // Let the single capture already in flight drain before measuring idle CPU.
+    await page.waitForTimeout(1200);
+  }
   const startMain = await main();
   const before = await cpu();
   const stats = await page.evaluate(
@@ -210,6 +224,26 @@ try {
     0,
   );
   const boot = await page.evaluate(() => window.boot);
+  let returnMs;
+  if (dictionary) {
+    await page.evaluate(() => {
+      document.querySelector(".uz-dialog").addEventListener(
+        "cancel",
+        () => {
+          window.closedAt = performance.now();
+        },
+        { once: true },
+      );
+    });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() =>
+      window.times.some((r) => r.captured >= window.closedAt),
+    );
+    returnMs = await page.evaluate(() => {
+      const first = window.times.find((r) => r.captured >= window.closedAt);
+      return Math.round(first.sent + first.worker - window.closedAt);
+    });
+  }
   const toggle = page.locator(".live-controls .primary");
   await toggle.click();
   await page.waitForFunction(() => document.querySelector("[data-phase=off]"));
@@ -228,7 +262,7 @@ try {
     () =>
       window.times.length > 0 &&
       !!document.querySelector(
-        "[data-phase=ready],[data-phase=collecting],[data-phase=release],[data-phase=interrupted]",
+        "[data-phase=ready],[data-phase=collecting],[data-phase=release],[data-phase=interrupted],[data-phase=framing]",
       ),
     undefined,
     { timeout: 90000 },
@@ -239,49 +273,59 @@ try {
   }));
   // Time a real 3-pass inference separately. No camera data enters this probe.
   await page.locator(".live-controls .secondary").click();
-  const onnx = await page.evaluate(async (contract) => {
-    const worker = new Worker("/uzsl-worker.js");
-    await new Promise((resolve, reject) => {
-      worker.addEventListener(
-        "message",
-        (e) => (e.data.ready ? resolve() : reject(Error("ONNX failed"))),
-        { once: true },
-      );
-      worker.onerror = () => reject(Error("Worker unavailable"));
-      worker.postMessage({ load: contract });
-    });
-    const ticks = [];
-    for (let i = 0; i < 12; i++) {
-      const samples = Array.from(
-        { length: 3 },
-        () => new Float32Array(24 * 86),
-      );
-      const t = performance.now();
-      const result = await new Promise((resolve) => {
-        worker.addEventListener("message", ({ data }) => resolve(data), {
-          once: true,
-        });
-        worker.postMessage({ samples });
+  const onnx = await page.evaluate(
+    async ({ contract, phases }) => {
+      const worker = new Worker("/uzsl-worker.js");
+      await new Promise((resolve, reject) => {
+        worker.addEventListener(
+          "message",
+          (e) => (e.data.ready ? resolve() : reject(Error("ONNX failed"))),
+          { once: true },
+        );
+        worker.onerror = () => reject(Error("Worker unavailable"));
+        worker.postMessage({ load: contract, phases });
       });
-      if (!result.outputs) throw Error("Missing ONNX outputs");
-      if (i >= 2) ticks.push(performance.now() - t);
-    }
-    worker.terminate();
-    return ticks;
-  }, policy);
+      const ticks = [];
+      for (let i = 0; i < 12; i++) {
+        const samples = Array.from(
+          { length: 3 },
+          () => new Float32Array(24 * 86),
+        );
+        const t = performance.now();
+        const result = await new Promise((resolve) => {
+          worker.addEventListener("message", ({ data }) => resolve(data), {
+            once: true,
+          });
+          worker.postMessage({ samples, order: samples[0] });
+        });
+        if (!result.outputs || !result.order)
+          throw Error("Missing ONNX outputs");
+        if (i >= 2) ticks.push(performance.now() - t);
+      }
+      worker.terminate();
+      return ticks;
+    },
+    { contract: policy, phases },
+  );
   const { rows, seconds } = stats;
-  if (!rows.length) throw Error("No analyzed frames");
+  if (!rows.length && !dictionary) throw Error("No analyzed frames");
   const rate = (n) => (n === null ? null : +(n / seconds).toFixed(2));
   const quantiles = (values) =>
-    [0.5, 0.95].map(
-      (p) =>
-        +values
-          .sort((a, b) => a - b)
-          [Math.ceil(p * values.length) - 1].toFixed(2),
-    );
+    !values.length
+      ? null
+      : [0.5, 0.95].map(
+          (p) =>
+            +values
+              .sort((a, b) => a - b)
+              [Math.ceil(p * values.length) - 1].toFixed(2),
+        );
   console.log(
     JSON.stringify({
       browser: browser.version(),
+      dictionary,
+      returnMs,
+      contextual,
+      withAnchors: rows.filter((r) => r.anchors === 5).length,
       rolling,
       moving,
       jobs: stats.jobs.length,
@@ -316,16 +360,19 @@ try {
       ...resumed,
       firstWorkerMs: +warmup.toFixed(2),
       both: rows.filter((r) => r.hands === 2).length,
-      mainMsPerFrame: +(
-        ((endMain.TaskDuration - startMain.TaskDuration) * 1000) /
-        rows.length
-      ).toFixed(2),
+      mainMsPerFrame: !rows.length
+        ? null
+        : +(
+            ((endMain.TaskDuration - startMain.TaskDuration) * 1000) /
+            rows.length
+          ).toFixed(2),
       layouts: endMain.LayoutCount - startMain.LayoutCount,
       detected: rows.filter((r) => r.hands).length,
       total: rows.length,
       directFrames: rows.filter((r) => r.direct).length,
       inputWidths: [...new Set(rows.map((r) => r.width))],
       prepareMs: quantiles(rows.map((r) => r.prepare)),
+      poseMs: quantiles(rows.map((r) => r.body).filter(Number.isFinite)),
       ...(rows.every((r) => Number.isFinite(r.compute))
         ? {
             computeMs: quantiles(rows.map((r) => r.compute)),
@@ -342,7 +389,7 @@ try {
                 .map((r, i) => r.sent - rows[i].sent - rows[i].worker),
             )
           : null,
-      onnx3Ms: quantiles(onnx),
+      onnx3WithOrderMs: quantiles(onnx),
       cpuPercentOneCore: Math.round((cpuSeconds / seconds) * 100),
     }),
   );

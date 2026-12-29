@@ -115,7 +115,7 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
   const worker = {
     postMessage({ frame }, transfer) {
       assert.equal(transfer[0], frame);
-      if (frame instanceof VideoFrame && index === 5)
+      if (frame instanceof VideoFrame && index === 6)
         throw Error("No transfer");
       sent.push(frame);
     },
@@ -163,9 +163,16 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
     index++;
     callback();
   };
-  const reply = () =>
+  const reply = (bodyMs) =>
     worker.onmessage({
-      data: { type: "result", epoch: 0, hands: [], poses: [], computeMs: 13.5 },
+      data: {
+        type: "result",
+        epoch: 0,
+        hands: [],
+        poses: [],
+        computeMs: 13.5,
+        bodyMs,
+      },
     });
   await show();
   await show();
@@ -176,7 +183,7 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
   await Promise.resolve();
   assert.deepEqual(observed, []);
   tick(20);
-  reply();
+  reply(9);
   await show();
   tick(20);
   reply();
@@ -187,14 +194,23 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
   assert.ok(sent.slice(1).every((f) => !(f instanceof VideoFrame)));
   tick(1560);
   assert.equal(latest.fps, 1);
+  assert.deepEqual(latest.rates.timing, {
+    prepareMs: 0,
+    computeMs: 13.5,
+    firstMs: 14,
+    context: { handsMs: 9, bodyMs: 9 },
+  });
+  await show();
+  reply();
+  tick(1900);
   assert.deepEqual(latest.rates.timing, { prepareMs: 0, computeMs: 13.5 });
   tick(2000);
   assert.equal(latest.rates.timing, undefined);
   tracker.dispose();
   tracker = start();
   await show();
-  assert.deepEqual(closed, [5]);
-  assert.equal(sent.at(-1).id, 5);
+  assert.deepEqual(closed, [6]);
+  assert.equal(sent.at(-1).id, 6);
   assert.ok(!(sent.at(-1) instanceof VideoFrame));
   reply();
   tracker.dispose();

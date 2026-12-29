@@ -210,11 +210,9 @@ export class IsolatedSigns {
       // A stalled stream cannot end a sign. Ignore its remaining movement
       // until the user returns to neutral.
       const interrupted = this.rows.length > 0;
-      if (!this.locked || time <= this.last) {
-        const locked = this.locked;
-        this.reset();
-        this.locked = interrupted || locked;
-      }
+      const locked = this.locked;
+      this.reset();
+      this.locked = interrupted || locked;
       if (interrupted) {
         this.last = time;
         if (!row[42] && !row[85]) this.emptySince = time;
@@ -222,25 +220,29 @@ export class IsolatedSigns {
       }
     }
     this.last = time;
-    if (time < this.next) return null;
-    const period = 1000 / this.policy.fps;
-    this.next = Math.max(time, this.next + period / 2) + period / 2;
+    // A release is a wall-clock boundary. Look at every tracked frame,
+    // including hand returns between two samples of the 8 Hz classifier.
     const present = !!(row[42] || row[85]);
-    if (!present) {
+    if (present) this.emptySince = -Infinity;
+    else {
       if (this.emptySince === -Infinity) this.emptySince = time;
-      if (time - this.emptySince < this.policy.neutralMs) {
-        if (this.rows.length) this.rows.push({ time, row });
-        return null;
-      }
-      if (this.locked) {
-        this.locked = false;
-        return "ready";
+      if (time - this.emptySince >= this.policy.neutralMs) {
+        this.next = -Infinity;
+        if (this.locked) {
+          this.locked = false;
+          return "ready";
+        }
+        return this.rows.length ? this.finish() : null;
       }
       if (!this.rows.length) return null;
-      return this.finish();
     }
-    this.emptySince = -Infinity;
-    if (this.locked) return null;
+    if (this.locked || time < this.next) return null;
+    const period = 1000 / this.policy.fps;
+    this.next = Math.max(time, this.next + period / 2) + period / 2;
+    if (!present) {
+      this.rows.push({ time, row });
+      return null;
+    }
     if (!this.rows.length) {
       this.lastPreview = -Infinity;
       this.hasGap = false;

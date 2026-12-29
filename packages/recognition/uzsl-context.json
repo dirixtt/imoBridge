@@ -60,7 +60,7 @@
     "logits",
     "similarity"
   ],
-  "sampling": "Canonical 16:9 xy at 8 Hz, clip ends sampled by time-v2",
+  "sampling": "Canonical 16:9 xy at 8 Hz, clip ends sampled by time-v3",
   "order": "Wrist x increasing, single hand first. Each slot has 21 xy and a presence bit, missing slots zero",
   "normalization": "Pose 0,9,10 weighted 2:3:3 at (0.5,0.34), level shoulders 11,12 spanning half canvas height, min visibility 0.5. Graph adds five fingertip offsets per hand.",
   "confidence": 0.9,
@@ -91,7 +91,7 @@
   "neutralMs": 375,
   "gapMs": 550,
   "reviewGapMs": 1100,
-  "decisionVersion": "time-v2",
+  "decisionVersion": "time-v3",
   "review": {
     "minFrames": 6,
     "sparseSimilarity": 0.92,

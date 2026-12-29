@@ -4,7 +4,13 @@ import { test, expect } from "@playwright/test";
 // gate, UI and pause boundary, not the model's recognition quality.
 async function injectWorkers(page) {
   await page.addInitScript(() => {
-    window.fixture = { loads: 0, closed: 0, frames: 0, replies: 0 };
+    window.fixture = {
+      loads: 0,
+      closed: 0,
+      frames: 0,
+      replies: 0,
+      captures: 0,
+    };
     const state = window.fixture;
     // Use a deterministic synthetic capture clock. A host
     // stall over 1100 ms would otherwise split one fixture into two gestures.
@@ -34,6 +40,7 @@ async function injectWorkers(page) {
           return;
         }
         if (frame) {
+          state.captures++;
           capture += state.period ?? 125;
           frame.close();
           const hands = [];
@@ -99,6 +106,57 @@ async function injectWorkers(page) {
     };
   });
 }
+test("dialogs suspend capture, discard partial motion and respect a manual pause", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.goto("/");
+  const editor = page.locator(".entry textarea");
+  await editor.fill("Test");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible();
+  await page.evaluate(() =>
+    Object.assign(window.fixture, { frames: 1000, replies: 1, id: 2 }),
+  );
+  await expect(page.locator("[data-phase=collecting]")).toBeVisible();
+  await page.locator(".uz-list").click();
+  await expect(page.locator(".uz-dialog")).toBeVisible();
+  await expect(page.locator("[data-phase=off]")).toHaveCount(1);
+  // Wait for real preview callbacks rather than assuming a device frame rate.
+  const duringPreview = () =>
+    page.evaluate(async () => {
+      const v = document.querySelector("video");
+      const before = window.fixture.captures;
+      for (let i = 0; i < 8; i++)
+        await new Promise((resolve) => v.requestVideoFrameCallback(resolve));
+      return window.fixture.captures - before;
+    });
+  expect(await duringPreview()).toBe(0);
+  await page.evaluate(() => (window.fixture.frames = 0));
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-phase=ready]")).toBeVisible();
+  expect(await duringPreview()).toBeGreaterThan(0);
+  await expect(editor).toHaveValue("Test");
+  await expect(page.locator(".uz-source li")).toHaveCount(0);
+  const toggle = page.locator(".live-controls .primary");
+  await toggle.click();
+  await page.locator(".open-guide").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-phase=off]")).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () =>
+        document.querySelector("video").srcObject.getVideoTracks()[0].enabled,
+    ),
+  ).toBe(false);
+  await toggle.click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible();
+  const state = await page.evaluate(() => window.fixture);
+  expect(state.loads).toBe(1);
+  expect(state.replies).toBe(1);
+  await page.locator(".live-controls .secondary").click();
+});
+
 test("synthetic signs preserve source words and discard results across a pause", async ({
   page,
 }) => {

@@ -95,6 +95,8 @@
   "inputRate": "Вход",
   "previewRate": "Просмотр",
   "prepareRate": "Подготовка кадра",
+  "bodyRate": "Поза за один замер",
+  "firstFrame": "Анализ первого кадра",
   "analysisRate": "Анализ",
   "handsCount": "Руки",
   "micHint": "Речь распознаётся на устройстве",

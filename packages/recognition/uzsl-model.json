@@ -91,7 +91,7 @@
   "neutralMs": 375,
   "gapMs": 550,
   "reviewGapMs": 1100,
-  "decisionVersion": "time-v2",
+  "decisionVersion": "time-v3",
   "review": {
     "minFrames": 6,
     "sparseSimilarity": 0.92,

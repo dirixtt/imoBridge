@@ -97,10 +97,15 @@ onmessage = ({ data }: { data: Input }) => {
     const recognized = recognizer?.recognizeForVideo(data.frame, data.time);
     const result = recognized ?? tracker.detectForVideo(data.frame, data.time);
     const categories = recognized?.gestures ?? [];
+    const handsDone = performance.now();
+    const previous = lastBody;
+    const refs = locate(data);
+    const done = performance.now();
     postMessage({
       type: "result",
-      anchors: locate(data),
-      computeMs: performance.now() - started,
+      anchors: refs,
+      computeMs: done - started,
+      bodyMs: previous !== lastBody ? done - handsDone : undefined,
       epoch: data.epoch,
       hands: result.landmarks.map((points, index) => ({
         points,

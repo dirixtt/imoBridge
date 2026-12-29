@@ -139,7 +139,7 @@ def main():
     policy.update(version="uzsl-context-v1", sha256=sha256(model.read_bytes()).hexdigest(),
                   handDigest=HAND, poseDigest=POSE, poseIntervalMs=250, manualOnly=True,
                   normalization="Pose 0,9,10 weighted 2:3:3 at (0.5,0.34), level shoulders 11,12 spanning half canvas height, min visibility 0.5. Graph adds five fingertip offsets per hand.",
-                  sampling="Canonical 16:9 xy at 8 Hz, clip ends sampled by time-v2",
+                  sampling="Canonical 16:9 xy at 8 Hz, clip ends sampled by time-v3",
                   similarity=[1.]+[.92]*(len(labels)-1))
     (WORK/"manifest.json").write_text(json.dumps(policy,ensure_ascii=False,indent=2)+"\n")
     fixtures = []
