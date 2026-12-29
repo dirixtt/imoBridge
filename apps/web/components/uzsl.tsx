@@ -328,8 +328,10 @@ export function Uzsl({
               if (!row) {
                 if (missing) return;
                 // Lost references cannot serve as the neutral end of a sign.
-                if (stream) restart.current?.();
-                else interrupt.current?.();
+                if (stream) {
+                  stream.interrupt();
+                  setScores(null);
+                } else interrupt.current?.();
                 missing = true;
                 show("framing");
                 return;
@@ -368,7 +370,7 @@ export function Uzsl({
                 if (result.title) {
                   replaceQueue([...queue.current, result.title]);
                   show("suggestion");
-                  if (queue.current.length >= reviewLimit) stream.reset();
+                  if (queue.current.length >= reviewLimit) stream.interrupt();
                 }
               }
               pump();

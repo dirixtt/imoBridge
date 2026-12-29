@@ -353,3 +353,44 @@ test("rolling review keeps synthetic signs ordered and requires explicit approva
   await expect(review).toHaveCount(0);
   await expect(draft).toHaveValue("Test Yordam");
 });
+
+test("rolling review retains a word once through synthetic framing loss", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.goto("/");
+  await page.locator(".context-controls input").check();
+  await page.locator(".stream-control input").check();
+  await page.locator(".intro button").click();
+  const review = page.locator(".stream-review li");
+  await expect(page.locator("[data-phase=framing]")).toBeVisible({
+    timeout: 30000,
+  });
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      replies: 1,
+      anchored: true,
+      frames: 500,
+      id: 2,
+    }),
+  );
+  await expect(review).toHaveText(["Rahmat"], { timeout: 25000 });
+  await page.evaluate(() => {
+    window.fixture.anchored = false;
+  });
+  await expect(page.locator("[data-phase=framing]")).toBeVisible();
+  await page.evaluate(() => {
+    window.fixture.frames = 300;
+    window.fixture.anchored = true;
+  });
+  await page.waitForFunction(() => window.fixture.frames < 274, undefined, {
+    timeout: 30000,
+  });
+  await expect(review).toHaveText(["Rahmat"]);
+  await page.evaluate(() => {
+    window.fixture.id = 3;
+  });
+  await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
+  await expect(page.locator(".entry textarea")).toHaveValue("");
+  await page.locator(".live-controls .secondary").click();
+});

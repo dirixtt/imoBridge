@@ -47,3 +47,7 @@ Added the [optional context model](uzsl-context.md) for the same 20 SHAROIT PLYU
 ## 2026-12-29 • Multiple signs in view
 
 Implemented [rolling review](uzsl-stream.md) for both existing ONNX models. The forward Rahmat → Yordam training-clip join now yields both titles in order. Both models still trigger on reversed movements and miss Tanishmoq. No signer-disjoint accuracy estimate. All eight temporary arrays removed. Both production builds, lint, type checking, 50 unit tests, 24 browser tests and synthetic parity checks passed. See [480p timings](camera-performance.md). Next, test natural transitions, direction and negative examples with new signers.
+
+## 2026-12-29 • Rolling review after a stall
+
+Preserved duplicate suppression through tracking stalls and missing body references. Removed repeated motion calculations and redundant scans on neutral. Both ONNX models suppressed a second Rahmat across a simulated gap and kept the deliberate repeat after neutral on training material. Reversed motion still produced false suggestions. See [stream-v2 evidence](uzsl-stream.md) and [camera timings](camera-performance.md). Both builds, 56 unit tests and 25 browser tests passed. Four temporary arrays were removed. Next, measure start-up cost on a low-power physical device and test motion direction on consented signer-disjoint sequences.

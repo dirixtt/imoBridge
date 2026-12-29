@@ -95,3 +95,92 @@ test("three endings must agree, malformed worker results fail closed", () => {
   stream.push(1500, hand(12));
   assert.throws(() => stream.next().finish([]), /Invalid stream/);
 });
+
+test("a tracker dropout cannot unlock a duplicate or join partial signs", () => {
+  const { stream, titles, run } = simulation();
+  run(21, 2);
+  // Duplicate camera timestamp invalidates the partial segment.
+  assert.equal(stream.push(2500, hand(3)), "interrupted");
+  run(20, 2);
+  stream.interrupt(); // lost body references
+  run(20, 2);
+  assert.deepEqual(titles, ["Rahmat"]);
+  stream.interrupt();
+  run(6, null);
+  run(20, 2);
+  assert.deepEqual(titles, ["Rahmat", "Rahmat"]);
+});
+
+test("a 775 ms camera stall preserves the repeat lock and allows a different word", () => {
+  const stream = new RollingSigns(model);
+  const titles = [];
+  let time = 0;
+  for (const id of [2, 2, 3]) {
+    for (let i = 0; i < 24; i++) {
+      stream.push(time, hand(i));
+      time += 125;
+      for (let j = stream.next(); j; j = stream.next()) {
+        const res = j.finish(j.samples.map(() => output(id)));
+        if (res?.title) titles.push(res.title);
+      }
+    }
+    time += 650;
+  }
+  assert.deepEqual(titles, ["Rahmat", "Yordam"]);
+});
+
+test("neutral reuses a scan exactly once and still checks both earlier endings", () => {
+  for (const delayed of [false, true]) {
+    const stream = new RollingSigns(model);
+    for (let i = 0; i < 9; i++) stream.push(125 * i, hand(i));
+    const scan = stream.next();
+    assert.equal(scan.samples.length, 1);
+    if (!delayed) scan.finish([output(2)]);
+    for (let i = 9; i < 13; i++) stream.push(125 * i, hand(null));
+    if (delayed) scan.finish([output(2)]);
+    const verify = stream.next();
+    assert.equal(verify.samples.length, 2);
+    assert.equal(verify.samples[0].at(-86), hand(7)[0]);
+    assert.equal(verify.samples[1].at(-86), hand(6)[0]);
+    assert.equal(
+      verify.finish([output(2), output(delayed ? 3 : 2)]).title,
+      delayed ? undefined : "Rahmat",
+    );
+    assert.equal(stream.next(), undefined);
+  }
+});
+
+test("neutral skips a completed negative scan and checks a newly visible endpoint", () => {
+  const { run, titles } = simulation();
+  const calls = run(81, 0);
+  assert.equal(run(6, null), calls);
+  assert.deepEqual(titles, []);
+  const stream = new RollingSigns(model);
+  for (let i = 0; i < 9; i++) stream.push(i * 125, hand(i));
+  const first = stream.next();
+  stream.push(1125, hand(9));
+  first.finish([output(2)]);
+  for (let i = 10; i < 14; i++) stream.push(i * 125, hand(null));
+  const latest = stream.next();
+  assert.equal(latest.samples.length, 1);
+  assert.equal(latest.samples[0].at(-86), hand(9)[0]);
+  assert.equal(latest.finish([output(0)]).title, undefined);
+  assert.equal(stream.next(), undefined);
+});
+
+test("a 1 FPS feed cannot assemble a sign from unrelated frames", () => {
+  const stream = new RollingSigns(model);
+  for (let i = 0; i < 30; i++) {
+    stream.push(i * 1000, hand(i));
+    assert.equal(stream.next(), undefined);
+  }
+});
+
+test("an interrupted single-end candidate cannot be verified after a dropout", () => {
+  const stream = new RollingSigns(model);
+  for (let i = 0; i < 9; i++) stream.push(i * 125, hand(i));
+  stream.next().finish([output(2)]);
+  stream.interrupt();
+  for (let i = 9; i < 15; i++) stream.push(i * 125, hand(null));
+  assert.equal(stream.next(), undefined);
+});

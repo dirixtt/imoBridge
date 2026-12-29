@@ -14,6 +14,19 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-29 • Interruption handling and scan reuse
+
+Compared df0aedf with stream-v2 using the moving two-palm fixture below with rolling mode on in both builds. Fresh Chromium 156 processes on two shared logical CPUs, 12 seconds each after warmup. Real CPU tracking and real ONNX inference on generated 640 × 480 input. All 508 analyzed frames had both hands and no measured capture gap exceeded 550 ms. Worker timings show median / p95 in milliseconds.
+
+| Version | Input FPS | Preview FPS | Analysis FPS | CPU % | MediaPipe | Live ONNX | First tracking reply ms |
+| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |
+| v1 | 23.49 | 23.41 | 10.91 | 128 | 87.3 / 112.9 | 5.9 / 14.9 | 709 |
+| v2 | 23.75 | 23.67 | 9.92 | 130 | 95.4 / 134.0 | 9.2 / 23.8 | 715 |
+| v2 | 23.83 | 23.75 | 11.08 | 129 | 86.1 / 113.2 | 5.5 / 17.2 | 1045 |
+| v1 | 23.83 | 23.83 | 10.42 | 130 | 91.9 / 117.8 | 8.0 / 24.1 | 1009 |
+
+Mean analysis was 10.67 → 10.50 FPS and CPU was 129 → 129.5% of one core. No sustained speedup observed. Cold tracking can take a second. This cannot establish what caused the original 1 FPS report on a physical device. Classifier hosting would leave the dominant tracking cost in the browser. No camera, landmarks or speech were sent to a server.
+
 ## 2026-12-29 • Rolling review cost
 
 Run `PALM_FIXTURE=2 MOVE_PALM=1 ROLLING=0 npm run bench:vision` and set `ROLLING=1` for the new mode. Same hosted build, hand-only model, Chromium 156 pinned to two shared logical CPUs, fresh processes, 640 × 480, synthetic moving palms at 24 FPS requested. Four 12-second measurements after warmup in execution order. Timings are median / p95 milliseconds. Live ONNX measures a worker round trip during tracking with a variable number of windows, excluding time to collect the gesture or display a proposal.
