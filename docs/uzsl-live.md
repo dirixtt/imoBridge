@@ -6,6 +6,8 @@ The optional [face and shoulders model](uzsl-context.md) has a separate contract
 
 ## Runtime
 
+All candidate decisions below also require [motion order verification](uzsl-phases.md) since 2026-12-29. Earlier diagnostics describe the pre-verifier releases.
+
 The browser uses unmirrored MediaPipe landmarks on CPU. The display mirror does not change input. Pack xy in increasing wrist x order on a 16:9 padded canvas and set one presence bit per slot. Sample at up to 8 Hz. Missing hands are zero. A 375 ms absence ends a segment. The finish button checks a gesture while hands are still visible. After that button, a movement over 12 seconds or a gap over 1100 ms during a sign, both hands must leave the frame before another sign starts. A restart button also clears a blocked segment after an interruption or timeout. Motion across at least three intervals is required. A dedicated ONNX Runtime Web WASM worker checks the model digest.
 
 Decision policy `time-v2` takes 24 nearest observations at evenly spaced times between the first and last visible hands, preserving interior missing masks. The next two views end 125 and 250 ms earlier. Previously, removing two observations at 3 FPS cut off 667 ms. No missing finger coordinates are synthesized. All three views must predict the same supported title. A background vote, conflicting vote or malformed output rejects the entire match.

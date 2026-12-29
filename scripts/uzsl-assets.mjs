@@ -10,12 +10,23 @@ const baseline = JSON.parse(
 const context = JSON.parse(
   await readFile("packages/recognition/uzsl-context.json", "utf8"),
 );
+const phases = JSON.parse(
+  await readFile("packages/recognition/uzsl-phases.json", "utf8"),
+);
 if (
+  phases.labels.length !== 24 ||
+  JSON.stringify(phases.labels) !==
+    JSON.stringify([...baseline.labels, "reversed", "reordered", "fragment"]) ||
+  phases.fps !== baseline.fps ||
+  phases.bins * phases.stepsPerBin !== baseline.shape[1] ||
+  JSON.stringify(phases.shape) !== JSON.stringify(baseline.shape) ||
+  !(phases.margin > 0) ||
+  phases.output !== "order" ||
   !context.manualOnly ||
   JSON.stringify(context.labels) !== JSON.stringify(baseline.labels) ||
   JSON.stringify(context.paths) !== JSON.stringify(baseline.paths)
 )
-  throw Error("Context model contract mismatch");
+  throw Error("UzSL model contract mismatch");
 await mkdir(dir, { recursive: true });
 for (const asset of [
   "ort.wasm.min.js",
@@ -28,6 +39,7 @@ for (const asset of [
   );
 }
 for (const [sha256, release, training] of [
+  [phases.sha256, "release/uzsl-phases.bin", "private/uzsl-phases/phase.onnx"],
   [
     baseline.sha256,
     "release/uzsl-v2.bin",

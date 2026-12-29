@@ -8,9 +8,10 @@ import {
   type Output,
   type Policy,
 } from "./live.ts";
+import { motionIssue, type MotionIssue } from "./phases.ts";
 import { pilotWidth } from "./pilot.ts";
 
-// stream-v2 uses the same 8 Hz clock and three endings as time-v2.
+// stream-v3 uses the same 8 Hz clock and three endings as time-v2.
 // Search once per window, then verify only the best plausible interval.
 const spans = [1375, 1875, 2375, 2875, 3875, 4875, 5875, 7875, 9875];
 type Scan = { windows: Observation[][]; end: number; terminal: boolean };
@@ -27,14 +28,16 @@ type Check = {
   end: number;
   window: Observation[];
 };
-type Event = { scores: Candidate[]; title?: string };
+type Event = { scores: Candidate[]; title?: string; issue?: MotionIssue };
 type Request = {
   samples: Float32Array[];
-  finish: (outputs: Output[]) => Event | null;
+  order?: Float32Array;
+  finish: (outputs: Output[], order?: number[]) => Event | null;
 };
 
 export class RollingSigns {
   private policy: Policy;
+  private margin: number;
   private rows: (Observation & { moved: boolean })[] = [];
   private last = -Infinity;
   private due = -Infinity;
@@ -50,7 +53,8 @@ export class RollingSigns {
   private epoch = 0;
   private inFlight = false;
 
-  constructor(policy: Policy) {
+  constructor(policy: Policy, margin: number) {
+    this.margin = margin;
     this.policy = policy;
   }
 
@@ -193,7 +197,10 @@ export class RollingSigns {
     let done = false;
     return {
       samples,
-      finish: (outputs) => {
+      // Verify the exact candidate that won the search. Its original buffer
+      // was transferred to the worker, so sample the same immutable rows.
+      order: check ? sample(check.window, check.end) : undefined,
+      finish: (outputs, order) => {
         if (done || this.epoch !== epoch) return null;
         done = true;
         this.inFlight = false;
@@ -209,7 +216,7 @@ export class RollingSigns {
           return null;
         }
         return check
-          ? this.verify(check, outputs)
+          ? this.verify(check, outputs, order)
           : this.choose(scan!, outputs, ranked);
       },
     };
@@ -269,7 +276,11 @@ export class RollingSigns {
     return null;
   }
 
-  private verify({ hit, end, first }: Check, tail: Output[]): Event {
+  private verify(
+    { hit, end, first }: Check,
+    tail: Output[],
+    order?: number[],
+  ): Event {
     const views = [first, ...tail];
     const scores = rankTitles(views, this.policy);
     const result = resolveTitle(views, this.policy, true);
@@ -279,6 +290,13 @@ export class RollingSigns {
       hit.id === this.lastId
     )
       return { scores };
+    const issue = motionIssue(
+      hit.id,
+      order,
+      this.policy.labels.length,
+      this.margin,
+    );
+    if (issue) return { scores, issue };
     this.consumed = end;
     this.previous = undefined;
     this.lastId = hit.id;

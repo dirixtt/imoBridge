@@ -12,6 +12,8 @@ To try multiple signs with both hands still in view, enable **Ketma-ket ishorala
 
 For the opt-in **Yuz va yelka · sinov** model, keep your face and shoulders in frame. Five green reference points locate the hands relative to the signer. Confirm a suggestion to insert it. This mode uses additional CPU and may reduce FPS. Uncheck it for the original hand model. See [context model and evidence](docs/uzsl-context.md).
 
+Both UzSL modes now [check direction and movement order](docs/uzsl-phases.md) before proposing a word. If the direction or sequence is unconfirmed, compare with the dictionary and show the sign from beginning to end.
+
 The panel below the video shows three live estimates and a final ranking including the other class. Scores can be high even for a rejected motion. Choose a word manually when offered. A manual pick edits the draft without changing the recognized word history.
 
 If signing feels slow, compare input, preview and analysis FPS under the camera. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.

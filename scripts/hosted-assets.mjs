@@ -10,7 +10,11 @@ const { sha256 } = JSON.parse(
 const { sha256: contextHash } = JSON.parse(
   await readFile("packages/recognition/uzsl-context.json", "utf8"),
 );
+const { sha256: phaseHash } = JSON.parse(
+  await readFile("packages/recognition/uzsl-phases.json", "utf8"),
+);
 const assets = [
+  "uzsl/" + phaseHash + ".onnx",
   "uzsl/" + contextHash + ".onnx",
   "vision/pose-59929e1d.task",
   "uzsl-worker.js",

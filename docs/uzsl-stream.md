@@ -1,4 +1,6 @@
-# Rolling sign review · stream-v2
+# Rolling sign review · stream-v3
+
+Version 3 adds [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
 
 This opt-in experiment spots sequences of isolated dictionary titles. It works locally with the existing 20-title hands or face/shoulder model. No new weights or vocabulary. The default isolated gesture mode and personal shortcuts retain their previous policies.
 

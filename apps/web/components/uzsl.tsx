@@ -17,6 +17,8 @@ import {
   packHands,
   type Output,
 } from "@bridge/recognition/live";
+import { motionIssue, type MotionIssue } from "@bridge/recognition/phases";
+import phases from "@bridge/recognition/uzsl-phases.json";
 import { RollingSigns } from "@bridge/recognition/stream";
 import { packContext, type Anchor } from "@bridge/recognition/context";
 import contextModel from "@bridge/recognition/uzsl-context.json";
@@ -31,6 +33,7 @@ export type Observe = (
   anchors?: Anchor[],
 ) => void;
 type Phase =
+  | MotionIssue
   | "framing"
   | "loading"
   | "failure"
@@ -97,13 +100,15 @@ function ScorePanel({
             ))}
           </ol>
           <p>
-            {phase === "short"
-              ? t.uzslStatus.short
-              : phase === "unknown"
-                ? t.uzUnverified
-                : contextual
-                  ? t.contextScore
-                  : t.uzScoreHint}
+            {phase === "sequence" || phase === "direction"
+              ? t.uzslStatus[phase]
+              : phase === "short"
+                ? t.uzslStatus.short
+                : phase === "unknown"
+                  ? t.uzUnverified
+                  : contextual
+                    ? t.contextScore
+                    : t.uzScoreHint}
           </p>
         </>
       ) : (
@@ -204,7 +209,9 @@ export function Uzsl({
   useEffect(() => {
     if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
-    const stream = continuous ? new RollingSigns(contract) : null;
+    const stream = continuous
+      ? new RollingSigns(contract, phases.margin)
+      : null;
     let job: ReturnType<RollingSigns["next"]>;
     function pump() {
       if (!stream || job || stopped || queue.current.length >= reviewLimit)
@@ -212,10 +219,10 @@ export function Uzsl({
       job = stream.next();
       if (!job) return;
       timer = setTimeout(fail, 8000);
-      worker!.postMessage(
-        { samples: job.samples },
-        job.samples.map((row) => row.buffer),
-      );
+      worker!.postMessage({ samples: job.samples, order: job.order }, [
+        ...job.samples.map((row) => row.buffer),
+        ...(job.order ? [job.order.buffer] : []),
+      ]);
     }
     let worker: Worker | undefined,
       pending: "preview" | "final" | null = null,
@@ -250,7 +257,7 @@ export function Uzsl({
       pending = kind;
       timer = setTimeout(fail, 8000);
       worker!.postMessage(
-        { samples },
+        { samples, order: kind === "final" ? samples[0] : undefined },
         samples.map((s) => s.buffer),
       );
     }
@@ -288,7 +295,7 @@ export function Uzsl({
         worker.onmessage = ({
           data,
         }: {
-          data: { ready?: boolean; outputs?: Output[] };
+          data: { ready?: boolean; outputs?: Output[]; order?: number[] };
         }) => {
           if (stopped) return;
           clearTimeout(timer);
@@ -364,10 +371,11 @@ export function Uzsl({
               return;
             }
             try {
-              const result = completed.finish(data.outputs);
+              const result = completed.finish(data.outputs, data.order);
               if (result) {
                 setScores({ live: true, items: result.scores });
-                if (result.title) {
+                if (result.issue) show(result.issue);
+                else if (result.title) {
                   replaceQueue([...queue.current, result.title]);
                   show("suggestion");
                   if (queue.current.length >= reviewLimit) stream.interrupt();
@@ -400,15 +408,26 @@ export function Uzsl({
             setScores({ live, items });
             if (live) return;
             const result = resolveTitle(data.outputs, contract, reviewOnly);
-            if (!result) show("unknown");
-            else if ("word" in result) add(result.word);
+            if (!result) return show("unknown");
+            try {
+              const issue = motionIssue(
+                items[0].id,
+                data.order,
+                contract.labels.length,
+                phases.margin,
+              );
+              if (issue) return show(issue);
+            } catch {
+              return fail();
+            }
+            if ("word" in result) add(result.word);
             else {
               suggest(result.suggestion);
               show("suggestion");
             }
           } else fail();
         };
-        worker.postMessage({ load: contract });
+        worker.postMessage({ load: contract, phases });
       } catch {
         fail();
       }

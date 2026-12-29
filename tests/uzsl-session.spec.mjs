@@ -24,10 +24,11 @@ async function injectWorkers(page) {
       reply(data) {
         queueMicrotask(() => this.onmessage?.({ data }));
       }
-      postMessage({ frame, epoch, load, samples }) {
+      postMessage({ frame, epoch, load, samples, phases, order }) {
         if (load) {
           state.version = load.version;
           this.labels = load.labels;
+          this.phaseLabels = phases.labels;
           state.loads++;
           this.reply({ ready: true });
           return;
@@ -63,9 +64,17 @@ async function injectWorkers(page) {
           ),
           similarity: this.labels.map(() => state.sim ?? 1),
         }));
+        const reply = {
+          outputs,
+          order:
+            order &&
+            this.phaseLabels.map((_, i) =>
+              i === (state.orderId ?? state.id) ? 15 : 0,
+            ),
+        };
         if (samples.length === 1) {
-          if (state.defer) state.sendPreview = () => this.reply({ outputs });
-          else this.reply({ outputs });
+          if (state.defer) state.sendPreview = () => this.reply(reply);
+          else this.reply(reply);
           return;
         }
         if (state.replies++ === 0) {
@@ -76,13 +85,13 @@ async function injectWorkers(page) {
               button.click();
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => {
-                  this.reply({ outputs });
+                  this.reply(reply);
                   state.resumed = true;
                 }),
               );
             }),
           );
-        } else this.reply({ outputs });
+        } else this.reply(reply);
       }
       terminate() {
         if (this.uzsl) state.closed++;
@@ -392,5 +401,39 @@ test("rolling review retains a word once through synthetic framing loss", async 
   });
   await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
   await expect(page.locator(".entry textarea")).toHaveValue("");
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("synthetic order veto blocks a confident title until a complete sign", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.goto("/");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 30000,
+  });
+  const draft = page.locator(".entry textarea");
+  await draft.fill("Test");
+  for (const [orderId, phase] of [
+    [21, "direction"],
+    [22, "sequence"],
+    [2, "added"],
+  ]) {
+    await page.evaluate(
+      (orderId) =>
+        Object.assign(window.fixture, {
+          replies: 1,
+          frames: 20,
+          id: 2,
+          orderId,
+        }),
+      orderId,
+    );
+    await expect(page.locator("[data-phase=" + phase + "]")).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(draft).toHaveValue(orderId === 2 ? "Test Rahmat" : "Test");
+  }
   await page.locator(".live-controls .secondary").click();
 });

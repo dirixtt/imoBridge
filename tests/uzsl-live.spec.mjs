@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 const policy = JSON.parse(
   readFileSync("packages/recognition/uzsl-model.json", "utf8"),
 );
+const phases = JSON.parse(
+  readFileSync("packages/recognition/uzsl-phases.json", "utf8"),
+);
 test("UzSL list fits small screens and links to each reference", async ({
   page,
 }) => {
@@ -24,20 +27,27 @@ test("real UzSL worker and WASM accept the pinned model and handle a synthetic b
   page,
 }) => {
   await page.goto("/");
-  const result = await page.evaluate(async (contract) => {
-    const w = new Worker("/uzsl-worker.js");
-    return new Promise((resolve, reject) => {
-      w.onerror = () => reject(Error("worker failed"));
-      w.onmessage = ({ data }) => {
-        if (data.ready) w.postMessage({ samples: [new Float32Array(24 * 86)] });
-        else {
-          w.terminate();
-          resolve(data);
-        }
-      };
-      w.postMessage({ load: contract });
-    });
-  }, policy);
+  const result = await page.evaluate(
+    async ({ contract, phases }) => {
+      const w = new Worker("/uzsl-worker.js");
+      return new Promise((resolve, reject) => {
+        w.onerror = () => reject(Error("worker failed"));
+        w.onmessage = ({ data }) => {
+          if (data.ready) {
+            const blank = new Float32Array(24 * 86);
+            w.postMessage({ samples: [blank], order: blank }, [blank.buffer]);
+          } else {
+            w.terminate();
+            resolve(data);
+          }
+        };
+        w.postMessage({ load: contract, phases });
+      });
+    },
+    { contract: policy, phases },
+  );
+  expect(result.order).toHaveLength(24);
+  expect(result.order.every(Number.isFinite)).toBe(true);
   expect(result.outputs[0].logits).toHaveLength(21);
   expect(result.outputs[0].similarity.every(Number.isFinite)).toBe(true);
 });
@@ -52,5 +62,22 @@ test("a corrupted model fails closed and leaves the editor available", async ({
   });
   await page.locator(".entry textarea").fill("Sinov");
   await expect(page.locator(".entry textarea")).toHaveValue("Sinov");
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("a mismatched phase model cannot silently bypass the motion check", async ({
+  page,
+}) => {
+  await page.route("**/uzsl/" + phases.sha256 + ".onnx", (r) =>
+    r.fulfill({ body: "wrong version" }),
+  );
+  await page.goto("/");
+  await page.locator(".intro button").click();
+  await expect(page.locator('[data-phase="failure"]')).toBeVisible({
+    timeout: 60000,
+  });
+  const draft = page.locator(".entry textarea");
+  await draft.fill("Sinov");
+  await expect(draft).toHaveValue("Sinov");
   await page.locator(".live-controls .secondary").click();
 });

@@ -1,7 +1,7 @@
 // Single-threaded, same-origin CPU inference. Accept only the pinned release.
 importScripts("/uzsl/ort.wasm.min.js");
-let session;
-async function load(contract) {
+let session, phases;
+async function load(contract, expected) {
   const { sha256, shape } = contract;
   if (!/^[0-9a-f]{64}$/.test(sha256) || shape.join() !== "1,24,2,43")
     throw Error();
@@ -16,14 +16,32 @@ async function load(contract) {
     throw Error();
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = self.location.origin + "/uzsl/";
-  session = await ort.InferenceSession.create(bytes, {
+  const model = await ort.InferenceSession.create(bytes, {
     executionProviders: ["wasm"],
   });
   if (
-    session.inputNames.join() !== "hands" ||
-    session.outputNames.join() !== "logits,similarity"
+    model.inputNames.join() !== "hands" ||
+    model.outputNames.join() !== expected
   )
     throw Error();
+  return model;
+}
+async function checkOrder(data) {
+  if (!phases || !(data instanceof Float32Array) || data.length !== 24 * 86)
+    throw Error();
+  const hands = new ort.Tensor("float32", data, [1, 24, 2, 43]);
+  try {
+    const { order } = await phases.run({ hands });
+    try {
+      if (order.data.length !== 24 || !order.data.every(Number.isFinite))
+        throw Error();
+      return Array.from(order.data);
+    } finally {
+      order.dispose();
+    }
+  } finally {
+    hands.dispose();
+  }
 }
 async function infer(data) {
   const hands = new ort.Tensor("float32", data, [1, 24, 2, 43]);
@@ -45,13 +63,15 @@ async function infer(data) {
 self.onmessage = async ({ data }) => {
   try {
     if (data.load) {
-      await load(data.load);
+      session = await load(data.load, "logits,similarity");
+      if (data.phases) phases = await load(data.phases, "order");
       self.postMessage({ ready: true });
       return;
     }
     const outputs = [];
     for (const sample of data.samples) outputs.push(await infer(sample));
-    self.postMessage({ outputs });
+    const order = data.order ? await checkOrder(data.order) : undefined;
+    self.postMessage({ outputs, order });
   } catch {
     self.postMessage({ failed: true });
   }

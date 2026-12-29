@@ -2,6 +2,7 @@
 // browser or network. Use the same script at both revisions.
 import assert from "node:assert/strict";
 import { RollingSigns } from "../packages/recognition/stream.ts";
+import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
 
 const negative = {
@@ -19,7 +20,7 @@ const rows = Array.from({ length: 87 }, (_, i) => {
   return row;
 });
 function run() {
-  const stream = new RollingSigns(policy);
+  const stream = new RollingSigns(policy, phases.margin);
   let jobs = 0,
     windows = 0,
     finalWindows = 0;

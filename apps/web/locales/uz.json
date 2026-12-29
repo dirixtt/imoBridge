@@ -184,6 +184,8 @@
   "contextOn": "Yuzingiz va ikkala yelkangiz kadrda bo‘lsin. Yashil nuqtalar mo‘ljallarni ko‘rsatadi. So‘zni o‘zingiz tasdiqlang.",
   "contextScore": "Baholar xato bo‘lishi mumkin. So‘z tasdiqlangandan keyin matnga qo‘shiladi.",
   "uzslStatus": {
+    "direction": "Harakat yo‘nalishi tasdiqlanmadi. Lug‘atdagi namunani tekshiring.",
+    "sequence": "Ishora bosqichlari mos kelmadi. Harakatni boshidan oxirigacha ko‘rsating.",
     "framing": "Yuzingiz va ikkala yelkangiz ko‘rinishi uchun kameradan biroz uzoqlashing.",
     "loading": "UzSL modeli yuklanmoqda…",
     "failure": "Model yuklanmadi. Internetni tekshiring.",

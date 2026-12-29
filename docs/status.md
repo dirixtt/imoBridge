@@ -51,3 +51,7 @@ Implemented [rolling review](uzsl-stream.md) for both existing ONNX models. The 
 ## 2026-12-29 • Rolling review after a stall
 
 Preserved duplicate suppression through tracking stalls and missing body references. Removed repeated motion calculations and redundant scans on neutral. Both ONNX models suppressed a second Rahmat across a simulated gap and kept the deliberate repeat after neutral on training material. Reversed motion still produced false suggestions. See [stream-v2 evidence](uzsl-stream.md) and [camera timings](camera-performance.md). Both builds, 56 unit tests and 25 browser tests passed. Four temporary arrays were removed. Next, measure start-up cost on a low-power physical device and test motion direction on consented signer-disjoint sequences.
+
+## 2026-12-29 • Motion direction and phase order
+
+Added the [shared local motion verifier](uzsl-phases.md). On 22 training examples reversed in time, rolling triggers fell from nine to zero with hands and eight to zero with context. Both retained 20/22 matches at ordinary speed. Reordered segments still cause errors, and double-speed rolling hand matches fell from 19 to 18. The 35 temporary arrays were removed. Both builds, lint, type checking, 58 unit and 27 distinct browser checks passed. Next, evaluate natural direction contrasts and real phone timing on new signers before making accuracy claims.

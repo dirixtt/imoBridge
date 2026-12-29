@@ -184,6 +184,8 @@
   "contextOn": "Keep your face and both shoulders visible. Green dots mark reference points. Confirm the word manually.",
   "contextScore": "Scores can be wrong. Confirm a word to insert it.",
   "uzslStatus": {
+    "direction": "Could not verify motion direction. Check the dictionary example.",
+    "sequence": "Motion sequence unconfirmed. Show the entire sign from start to finish.",
     "framing": "Move back until your face and both shoulders are visible.",
     "loading": "Loading UzSL model…",
     "failure": "Model unavailable. Check your connection.",
