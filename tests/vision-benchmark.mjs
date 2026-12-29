@@ -2,6 +2,8 @@
 import { chromium } from "@playwright/test";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
+const rolling = process.env.ROLLING === "1";
+const moving = process.env.MOVE_PALM === "1";
 const pair = process.env.PALM_FIXTURE === "2";
 const usePalm = pair || process.env.PALM_FIXTURE === "1";
 const url = new URL(process.env.BENCH_URL || "http://127.0.0.1:3000/");
@@ -36,6 +38,7 @@ try {
     );
   await page.addInitScript(() => {
     window.times = [];
+    window.jobs = [];
     window.boot = {};
     document.addEventListener(
       "click",
@@ -48,6 +51,19 @@ try {
       constructor(url, options) {
         super(url, options);
         if (String(url).includes("/uzsl-worker.js")) {
+          const post = this.postMessage.bind(this);
+          let started, size;
+          this.postMessage = (data, ...rest) => {
+            if (data.samples) {
+              started = performance.now();
+              size = data.samples.length;
+            }
+            post(data, ...rest);
+          };
+          this.addEventListener("message", ({ data }) => {
+            if (data.outputs)
+              window.jobs.push({ size, ms: performance.now() - started });
+          });
           window.loads = (window.loads || 0) + 1;
           this.addEventListener("message", ({ data }) => {
             if (data.ready)
@@ -95,36 +111,52 @@ try {
   await page.goto(url.href);
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
-    await page.evaluate((pair) => {
-      navigator.mediaDevices.getUserMedia = async () => {
-        const canvas = document.createElement("canvas");
-        window.palm(canvas, 0.9);
-        if (pair) {
-          const source = document.createElement("canvas");
-          window.palm(source, 0.88);
-          const context = canvas.getContext("2d");
-          context.resetTransform();
-          context.fillStyle = "#475462";
-          context.fillRect(0, 0, 640, 480);
-          // Two mirrored copies of the same original synthetic drawing.
-          for (let i = 0; i < 2; i++) {
-            context.drawImage(source, 100, 0, 440, 480, 6, 72, 308, 336);
-            context.translate(640, 0);
-            context.scale(-1, 1);
+    await page.evaluate(
+      ({ pair, moving }) => {
+        navigator.mediaDevices.getUserMedia = async () => {
+          const canvas = document.createElement("canvas");
+          window.palm(canvas, 0.9);
+          if (pair) {
+            const source = document.createElement("canvas");
+            window.palm(source, 0.88);
+            const context = canvas.getContext("2d");
+            context.resetTransform();
+            context.fillStyle = "#475462";
+            context.fillRect(0, 0, 640, 480);
+            // Two mirrored copies of the same original synthetic drawing.
+            for (let i = 0; i < 2; i++) {
+              context.drawImage(source, 100, 0, 440, 480, 6, 72, 308, 336);
+              context.translate(640, 0);
+              context.scale(-1, 1);
+            }
           }
-        }
-        const stream = canvas.captureStream(24);
-        const ctx = canvas.getContext("2d");
-        ctx.resetTransform();
-        window.generated = 0;
-        setInterval(() => {
-          ctx.fillRect(0, 0, 1, 1);
-          window.generated++;
-        }, 42);
-        return stream;
-      };
-    }, pair);
+          const stream = canvas.captureStream(24);
+          const ctx = canvas.getContext("2d");
+          ctx.resetTransform();
+          const original = document.createElement("canvas");
+          original.width = canvas.width;
+          original.height = canvas.height;
+          original.getContext("2d").drawImage(canvas, 0, 0);
+          window.generated = 0;
+          setInterval(() => {
+            if (moving) {
+              ctx.fillStyle = "#475462";
+              ctx.fillRect(0, 0, 640, 480);
+              ctx.drawImage(
+                original,
+                0,
+                Math.round(36 * Math.sin((window.generated * Math.PI) / 12)),
+              );
+            } else ctx.fillRect(0, 0, 1, 1);
+            window.generated++;
+          }, 42);
+          return stream;
+        };
+      },
+      { pair, moving },
+    );
   }
+  if (rolling) await page.locator(".stream-control input").check();
   await page.locator(".intro button").click();
   await page.waitForFunction(
     () =>
@@ -152,6 +184,7 @@ try {
       }
       v.requestVideoFrameCallback(frame);
       window.times = [];
+      window.jobs = [];
       const start = performance.now();
       await new Promise((resolve) => setTimeout(resolve, ms));
       return {
@@ -162,6 +195,7 @@ try {
         preview,
         requested: track.getSettings().frameRate,
         phase: document.querySelector("[data-phase]")?.dataset.phase,
+        jobs: window.jobs.slice(),
         rows: window.times.slice(),
         width: v.videoWidth,
         height: v.videoHeight,
@@ -248,6 +282,13 @@ try {
   console.log(
     JSON.stringify({
       browser: browser.version(),
+      rolling,
+      moving,
+      jobs: stats.jobs.length,
+      windows: stats.jobs.reduce((total, j) => total + j.size, 0),
+      liveOnnxMs: stats.jobs.length
+        ? quantiles(stats.jobs.map((j) => j.ms))
+        : null,
       synthetic: pair ? "pair" : usePalm ? "palm" : "camera",
       resolution: [stats.width, stats.height],
       seconds: +seconds.toFixed(2),

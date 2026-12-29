@@ -120,7 +120,7 @@ export function resolveTitle(
   return { suggestion: title };
 }
 
-function difference(a: Float32Array, b: Float32Array) {
+export function difference(a: Float32Array, b: Float32Array) {
   let sum = 0,
     count = 0;
   for (const i of [0, 43]) {
@@ -133,7 +133,7 @@ function difference(a: Float32Array, b: Float32Array) {
   return count ? sum / count : 0;
 }
 
-type Observation = { time: number; row: Float32Array };
+export type Observation = { time: number; row: Float32Array };
 export type Segment =
   | "ready"
   | "collecting"
@@ -146,7 +146,7 @@ export type Segment =
 // Compare adjacent endings on the model's clock, not the camera's frame
 // count. At 3 FPS dropping two entire observations used to remove 667 ms.
 // Always copy the nearest real observation, including missing-hand masks.
-function sample(rows: Observation[], end: number) {
+export function sample(rows: Observation[], end: number) {
   const out = new Float32Array(24 * pilotWidth);
   const start = rows[0].time;
   let pos = 0;
@@ -163,7 +163,7 @@ function sample(rows: Observation[], end: number) {
 }
 
 const visible = ({ row }: Observation) => !!(row[42] || row[85]);
-function moving(rows: Observation[]) {
+export function moving(rows: Observation[]) {
   let changes = 0;
   for (let i = 1; i < rows.length; i++) {
     if (difference(rows[i].row, rows[i - 1].row) > 0.012 && ++changes >= 3)

@@ -14,6 +14,19 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-29 • Rolling review cost
+
+Run `PALM_FIXTURE=2 MOVE_PALM=1 ROLLING=0 npm run bench:vision` and set `ROLLING=1` for the new mode. Same hosted build, hand-only model, Chromium 156 pinned to two shared logical CPUs, fresh processes, 640 × 480, synthetic moving palms at 24 FPS requested. Four 12-second measurements after warmup in execution order. Timings are median / p95 milliseconds. Live ONNX measures a worker round trip during tracking with a variable number of windows, excluding time to collect the gesture or display a proposal.
+
+| Mode | Input FPS | Preview FPS | Analysis FPS | CPU % | MediaPipe | Live ONNX | Jobs / windows | Both tracked |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- | --- |
+| Isolated | 23.83 | 23.83 | 10.08 | 127 | 93.1 / 130.4 | 3.3 / 6.5 | 19 / 19 | 121/121 |
+| Rolling | 23.75 | 23.75 | 10.08 | 129 | 95.9 / 117.4 | 7.3 / 19.9 | 35 / 249 | 121/121 |
+| Rolling | 23.83 | 23.75 | 9.92 | 128 | 95.2 / 137.9 | 7.0 / 15.7 | 35 / 245 | 119/119 |
+| Isolated | 23.74 | 23.58 | 10.33 | 126 | 91.3 / 125.5 | 2.4 / 6.5 | 20 / 20 | 124/124 |
+
+Mean analysis changed from 10.21 to 10.00 FPS, CPU from 126.5 to 128.5% of one logical core. No capture interval exceeded 550 ms after warmup. The cold first tracking request took 743–974 ms. Sustained 1 FPS did not recur here. The major cost remains MediaPipe. Moving the classifier off-device would leave that work local. These two trials per mode do not establish performance on a particular device. No physical sensor, human signer or call was involved.
+
 ## 2026-12-28 • Native video frames for UzSL
 
 The UzSL hand tracker accepts transferable VideoFrame objects on supporting browsers. The page and worker must both support this path. Larger inputs still use the original resize operation, and rotated or flipped frames with exposed metadata use bitmaps. A failed native transfer falls back immediately. A failed worker read drops that frame and switches subsequent captures to bitmaps. Personal shortcuts retain their existing bitmap path. There is only one capture in flight.

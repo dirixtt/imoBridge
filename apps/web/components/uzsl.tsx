@@ -17,6 +17,7 @@ import {
   packHands,
   type Output,
 } from "@bridge/recognition/live";
+import { RollingSigns } from "@bridge/recognition/stream";
 import { packContext, type Anchor } from "@bridge/recognition/context";
 import contextModel from "@bridge/recognition/uzsl-context.json";
 import baseline from "@bridge/recognition/uzsl-model.json";
@@ -48,6 +49,7 @@ type Scores = { live: boolean; items: Candidate[] };
 type Final = Extract<Segment, { samples: Float32Array[] }>;
 
 function ScorePanel({
+  continuous,
   contextual,
   t,
   scores,
@@ -56,6 +58,7 @@ function ScorePanel({
   t: Words;
   scores: Scores | null;
   phase: Phase;
+  continuous: boolean;
   contextual: boolean;
 }) {
   const items = scores?.items ?? [];
@@ -106,17 +109,23 @@ function ScorePanel({
       ) : (
         <p>
           {phase === "collecting"
-            ? t.uzWaiting
+            ? continuous
+              ? t.streamWaiting
+              : t.uzWaiting
             : phase === "full"
               ? t.tooLong
-              : t.uzslStatus[phase]}
+              : continuous && phase === "ready"
+                ? t.streamReady
+                : t.uzslStatus[phase]}
         </p>
       )}
     </section>
   );
 }
 
+const reviewLimit = 8;
 export function Uzsl({
+  continuous,
   contextual,
   t,
   active,
@@ -127,6 +136,7 @@ export function Uzsl({
 }: {
   t: Words;
   contextual: boolean;
+  continuous: boolean;
   active: boolean;
   sessionOpen: boolean;
   receiver: RefObject<Observe | null>;
@@ -138,6 +148,31 @@ export function Uzsl({
   const [phase, show] = useState<Phase>("loading");
   const [scores, setScores] = useState<Scores | null>(null);
   const [suggestion, suggest] = useState("");
+  const [proposals, setProposals] = useState<string[]>([]);
+  const queue = useRef<string[]>([]);
+  function replaceQueue(next: string[]) {
+    queue.current = next;
+    setProposals(next);
+  }
+  const restart = useRef<(() => void) | null>(null);
+  function confirm() {
+    if (
+      !active ||
+      document.hidden ||
+      document.querySelector("dialog[open]") ||
+      !proposals.length
+    )
+      return;
+    const next = insertDraft(message, proposals.join(" "));
+    if (next === null) {
+      show("full");
+      return;
+    }
+    edit(next);
+    setWords((previous) => [...previous, ...proposals].slice(-12));
+    replaceQueue(queue.current.slice(proposals.length));
+    show("added");
+  }
   const finish = useRef<(() => void) | null>(null);
   const [words, setWords] = useState<string[]>([]);
   // The source strip is scoped to this camera session and the current draft.
@@ -169,6 +204,19 @@ export function Uzsl({
   useEffect(() => {
     if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
+    const stream = continuous ? new RollingSigns(contract) : null;
+    let job: ReturnType<RollingSigns["next"]>;
+    function pump() {
+      if (!stream || job || stopped || queue.current.length >= reviewLimit)
+        return;
+      job = stream.next();
+      if (!job) return;
+      timer = setTimeout(fail, 8000);
+      worker!.postMessage(
+        { samples: job.samples },
+        job.samples.map((row) => row.buffer),
+      );
+    }
     let worker: Worker | undefined,
       pending: "preview" | "final" | null = null,
       deferred: Final | null = null,
@@ -184,12 +232,16 @@ export function Uzsl({
       receiver.current = null;
       interrupt.current = null;
       finish.current = null;
+      restart.current = null;
+      stream?.reset();
+      job = undefined;
       worker?.terminate();
       gate.reset();
     }
     function fail() {
       if (!stopped) {
         stop();
+        replaceQueue([]);
         setScores(null);
         show("failure");
       }
@@ -244,7 +296,14 @@ export function Uzsl({
             show("ready");
             // Retain the loaded model on pause, never a partial gesture or an
             // outstanding prediction. Drain a stale reply before new inference.
+            restart.current = () => {
+              stream?.reset();
+              setScores(null);
+              show("ready");
+            };
             interrupt.current = () => {
+              stream?.reset();
+              if (queue.current.length) replaceQueue([]);
               missing = false;
               gate.reset();
               if (pending) discard = true;
@@ -269,7 +328,8 @@ export function Uzsl({
               if (!row) {
                 if (missing) return;
                 // Lost references cannot serve as the neutral end of a sign.
-                interrupt.current?.();
+                if (stream) restart.current?.();
+                else interrupt.current?.();
                 missing = true;
                 show("framing");
                 return;
@@ -278,12 +338,43 @@ export function Uzsl({
                 missing = false;
                 show("ready");
               }
+              if (stream) {
+                if (queue.current.length >= reviewLimit) return;
+                const phase = stream.push(time, row);
+                if (phase) {
+                  setScores(null);
+                  show(phase);
+                }
+                pump();
+                return;
+              }
               handle(gate.push(time, row));
               if (!pending) {
                 const prefix = gate.preview(time);
                 if (prefix) send([prefix], "preview");
               }
             };
+          } else if (stream && job && data.outputs) {
+            const completed = job;
+            job = undefined;
+            if (document.hidden || document.querySelector("dialog[open]")) {
+              interrupt.current?.();
+              return;
+            }
+            try {
+              const result = completed.finish(data.outputs);
+              if (result) {
+                setScores({ live: true, items: result.scores });
+                if (result.title) {
+                  replaceQueue([...queue.current, result.title]);
+                  show("suggestion");
+                  if (queue.current.length >= reviewLimit) stream.reset();
+                }
+              }
+              pump();
+            } catch {
+              fail();
+            }
           } else if (pending && data.outputs) {
             const live = pending === "preview";
             pending = null;
@@ -322,13 +413,67 @@ export function Uzsl({
     }
     begin();
     return stop;
-  }, [sessionOpen, receiver, retry, contract, contextual]);
+  }, [sessionOpen, receiver, retry, contract, contextual, continuous]);
 
   return (
     <>
+      {active && continuous && phase !== "failure" && phase !== "loading" && (
+        <div className="stream-review">
+          <div className="flex items-center justify-between">
+            <strong>{t.streamReview}</strong>
+            <button
+              className="test"
+              onClick={() => restart.current?.()}
+              disabled={proposals.length >= reviewLimit}
+            >
+              {t.streamRepeat}
+            </button>
+          </div>
+          <div aria-live="polite">
+            {proposals.length > 0 && (
+              <ol>
+                {proposals.map((word, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      aria-label={t.streamRemove + " " + word}
+                      onClick={() => {
+                        replaceQueue(queue.current.filter((_, j) => j !== i));
+                        if (!queue.current.length && phase === "suggestion")
+                          show("ready");
+                      }}
+                    >
+                      <span lang="uz">{word}</span>
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {proposals.length >= reviewLimit && <p>{t.streamLimit}</p>}
+          </div>
+          {proposals.length > 0 && (
+            <div className="uz-review">
+              <button className="primary" onClick={confirm}>
+                {t.uzAccept}
+              </button>
+              <button
+                className="test"
+                onClick={() => {
+                  replaceQueue([]);
+                  restart.current?.();
+                }}
+              >
+                {t.clear}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {active && (
         <ScorePanel
-          contextual={contextual}
+          contextual={contextual || continuous}
+          continuous={continuous}
           t={t}
           phase={phase}
           scores={scores}
@@ -343,6 +488,8 @@ export function Uzsl({
             <h2>
               {active && phase === "added" && words.length ? (
                 <span lang="uz">{words.at(-1)}</span>
+              ) : continuous ? (
+                t.streamTitle
               ) : contextual ? (
                 t.contextTitle
               ) : (
@@ -354,7 +501,9 @@ export function Uzsl({
                 ? t.noModel
                 : phase === "full"
                   ? t.tooLong
-                  : t.uzslStatus[phase]}
+                  : continuous && phase === "ready"
+                    ? t.streamReady
+                    : t.uzslStatus[phase]}
             </div>
           </div>
           <button
@@ -369,7 +518,7 @@ export function Uzsl({
             {contract.labels.length - 1} {t.uzWords}
           </button>
         </div>
-        {active && phase === "collecting" && (
+        {!continuous && active && phase === "collecting" && (
           <div className="uz-review">
             <button className="test" onClick={() => finish.current?.()}>
               {t.uzFinish}
@@ -383,7 +532,7 @@ export function Uzsl({
             </button>
           </div>
         )}
-        {active && phase === "suggestion" && suggestion && (
+        {!continuous && active && phase === "suggestion" && suggestion && (
           <div className="uz-review">
             <strong lang="uz">{suggestion}</strong>
             <button className="primary" onClick={() => insert(suggestion)}>
@@ -434,7 +583,7 @@ export function Uzsl({
           </div>
         )}
         <div className="uz-instructions">
-          {t.uzInstruction}
+          {continuous ? t.streamInstruction : t.uzInstruction}
           {active && phase === "failure" && (
             <button className="test" onClick={() => attempt((n) => n + 1)}>
               {t.uzRetry}

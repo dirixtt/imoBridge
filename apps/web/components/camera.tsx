@@ -58,6 +58,7 @@ export function CameraPanel({
   const layer = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<ReturnType<typeof trackVideo> | null>(null);
+  const [continuous, setContinuous] = useState(false);
   const [contextual, setContextual] = useState(false);
   const [uzsl, selectUzsl] = useState(true);
   const receiver = useRef<Observe | null>(null);
@@ -128,6 +129,7 @@ export function CameraPanel({
     if (uzsl === next) return;
     report(loading);
     setContextual(false);
+    setContinuous(false);
     selectUzsl(next);
   }
   useEffect(() => {
@@ -360,8 +362,20 @@ export function CameraPanel({
             </label>
             <p>{contextual ? t.contextOn : t.contextOff}</p>
           </div>
+          <div className="stream-control">
+            <label>
+              <input
+                type="checkbox"
+                checked={continuous}
+                onChange={(e) => setContinuous(e.target.checked)}
+              />
+              {t.streamTitle}
+            </label>
+            <p>{continuous ? t.streamHelp : t.streamOff}</p>
+          </div>
           <Uzsl
-            key={String(contextual)}
+            key={String(contextual) + String(continuous)}
+            continuous={continuous}
             contextual={contextual}
             t={t}
             sessionOpen={active && metrics.status === "ready"}

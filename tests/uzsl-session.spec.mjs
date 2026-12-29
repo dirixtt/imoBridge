@@ -315,3 +315,41 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   ).toBe(true);
   await page.locator(".live-controls .secondary").click();
 });
+
+test("rolling review keeps synthetic signs ordered and requires explicit approval", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const draft = page.locator(".entry textarea");
+  const review = page.locator(".stream-review li");
+  await draft.fill("Test");
+  await page.locator(".stream-control input").check();
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 30000,
+  });
+  await page.evaluate(() =>
+    Object.assign(window.fixture, { replies: 1, frames: 500, id: 2 }),
+  );
+  await expect(review).toHaveText(["Rahmat"], { timeout: 25000 });
+  await page.evaluate(() => {
+    window.fixture.id = 3;
+  });
+  await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
+  await expect(draft).toHaveValue("Test");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await review.first().locator("button").click();
+  await expect(review).toHaveText(["Yordam"]);
+  await page.locator(".stream-review .primary").click();
+  await expect(draft).toHaveValue("Test Yordam");
+  await expect(page.locator(".uz-source li")).toHaveText(["Yordam"]);
+  await page.locator(".stream-review .test").first().click();
+  await expect(review).toHaveText(["Yordam"], { timeout: 25000 });
+  await page.locator(".live-controls .primary").click();
+  await expect(review).toHaveCount(0);
+  await expect(draft).toHaveValue("Test Yordam");
+});

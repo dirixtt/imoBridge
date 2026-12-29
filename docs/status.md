@@ -43,3 +43,7 @@ Added native frame transfer for supported UzSL cameras and separate preparation 
 ## 2026-12-28 • Face and shoulder experiment
 
 Added the [optional context model](uzsl-context.md) for the same 20 SHAROIT PLYUS titles. It always requires explicit approval. On two simulated ±15° roll transformations of the fitted clips, correct matches went from 18/22 to 22/22 per direction. No unseen-signer evidence yet. Next, compare both modes on authorized phone recordings by new signers with per-title recall, distractors and FPS under the same conditions.
+
+## 2026-12-29 • Multiple signs in view
+
+Implemented [rolling review](uzsl-stream.md) for both existing ONNX models. The forward Rahmat → Yordam training-clip join now yields both titles in order. Both models still trigger on reversed movements and miss Tanishmoq. No signer-disjoint accuracy estimate. All eight temporary arrays removed. Both production builds, lint, type checking, 50 unit tests, 24 browser tests and synthetic parity checks passed. See [480p timings](camera-performance.md). Next, test natural transitions, direction and negative examples with new signers.

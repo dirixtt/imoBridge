@@ -1589,13 +1589,15 @@ footer button:disabled {
   font-size: 13px;
 }
 
-.context-controls {
+.context-controls,
+.stream-control {
   margin: 12px 18px 8px;
   color: #33486c;
   font-size: 13px;
   line-height: 1.5;
 }
-.context-controls label {
+.context-controls label,
+.stream-control label {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1604,11 +1606,53 @@ footer button:disabled {
   font-weight: 700;
   cursor: pointer;
 }
-.context-controls input {
+.context-controls input,
+.stream-control input {
   width: 19px;
   height: 19px;
   accent-color: #1754d6;
 }
-.context-controls p {
+.context-controls p,
+.stream-control p {
   margin: 0;
+}
+
+.stream-control {
+  margin-top: 4px;
+}
+.stream-review {
+  margin: 14px 18px;
+  padding: 10px 14px;
+  border: 1px solid #c1d3fb;
+  border-radius: 14px;
+  background: #f4f8ff;
+  color: #193969;
+  font-size: 14px;
+}
+.stream-review > div:first-child,
+.stream-review ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stream-review ol {
+  margin: 8px 0;
+}
+.stream-review li button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  min-height: 40px;
+  color: #123e98;
+  border-radius: 10px;
+  background: #e1ebff;
+  font-weight: 700;
+}
+.stream-review li button:hover {
+  background: #ccdeff;
+}
+.stream-review .uz-review {
+  margin: 6px 0 0;
+  padding: 0;
 }
