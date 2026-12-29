@@ -14,6 +14,19 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-29 • Paired prototypes and PhaseNet v2
+
+Compared 03ba559 (A) with ddd67af (B) on the same generated 640 × 480 moving palms in rolling review. The tracker and ONNX worker files were byte-identical across releases. Chromium 156 was limited to the same two shared logical CPUs, with fresh processes, warmup and 12 measured seconds per trial. The previous deployment was served locally with its own pinned model digests. The two blocks ran A B B A then B A A B. The host was slower than during the earlier release-timing trials.
+
+| Four trials per release | Input FPS | Preview FPS | Analysis FPS | CPU % | Both palms / analyzed | Intervals over 550 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 23.56 | 23.33 | 6.85 | 139.75 | 329 / 329 | 1 |
+| B | 22.54 | 21.86 | 6.10 | 144.50 | 293 / 293 | 2 |
+
+Mean analysis fell in the pooled comparison. The effect reversed in the second block alone, 6.88 → 7.42 FPS. Individual runs ranged from 4.08 to 7.67 FPS, with MediaPipe median 122–213 ms and live classifier jobs 9.9–14.1 ms. Both the delivered video rate and tracking time varied. No consistent classifier-driven change or sustained 1 FPS was established. The 10–15 FPS target remains open on this host.
+
+An isolated comparison alternated old and new local WASM workers in the same browser. Each call transferred three blank synthetic tensors and verified the first one. After eight warmup pairs and 80 measured pairs per mode, median / p95 round trips were 2.8 / 9.6 → 2.8 / 12.7 ms for hands and 3.1 / 4.8 → 3.0 / 4.8 ms for context. No inputs left the browser. These exclude startup, tracking, the gesture itself, waiting for a boundary and rendering.
+
 ## 2026-12-29 • Release timing and modal dialogs
 
 Compared 19245eb with time-v3 using the same phase model and generated 640 × 480 moving palms. Chromium 156, two shared logical CPUs, 12 seconds each in the order shown. Set PALM_FIXTURE=2, MOVE_PALM=1 and ROLLING=1. Milliseconds show median / p95 per invocation. All 501 analyzed frames had both palms detected. No interval exceeded 550 ms.
