@@ -21,6 +21,7 @@ if (
   phases.bins * phases.stepsPerBin !== baseline.shape[1] ||
   JSON.stringify(phases.shape) !== JSON.stringify(baseline.shape) ||
   !(phases.margin > 0) ||
+  !(phases.rollingMargin >= phases.margin) ||
   phases.output !== "order" ||
   !context.manualOnly ||
   JSON.stringify(context.labels) !== JSON.stringify(baseline.labels) ||
@@ -39,16 +40,16 @@ for (const asset of [
   );
 }
 for (const [sha256, release, training] of [
-  [phases.sha256, "release/uzsl-phases.bin", "private/uzsl-phases/phase.onnx"],
   [
-    baseline.sha256,
-    "release/uzsl-v2.bin",
-    "private/uzsl-v2/model/uzsl-v2.onnx",
+    phases.sha256,
+    "release/uzsl-phases.bin",
+    "private/uzsl-variants/phase.onnx",
   ],
+  [baseline.sha256, "release/uzsl-v3.bin", "private/uzsl-variants/model.onnx"],
   [
     context.sha256,
     "release/uzsl-context.bin",
-    "private/uzsl-context/context.onnx",
+    "private/uzsl-variants/context.onnx",
   ],
 ]) {
   if (!/^[a-f0-9]{64}$/.test(sha256))

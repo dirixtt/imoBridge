@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-context-v1",
+  "version": "uzsl-context-v2",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -69,7 +69,7 @@
     0.92,
     0.92,
     0.92,
-    0.92,
+    0.945,
     0.92,
     0.92,
     0.92,
@@ -99,10 +99,14 @@
     "confidence": 0.6,
     "similaritySlack": 0.06
   },
-  "sha256": "37d446e7246ac2e95116665a3f5a91c95fcb17aadc237580689bad7460786834",
+  "sha256": "5a7514a923104d0045593956abe907d40182142028eef51aa6650eb23b0d8df3",
   "opset": 17,
   "handDigest": "1c454b1f487e6a9f46d1e2cda05454c00189735d250e427d3b472e30c843ede1",
   "poseDigest": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
   "poseIntervalMs": 250,
-  "manualOnly": true
+  "manualOnly": true,
+  "prototypePolicy": "Paired centers regularized toward the pooled center, max cosine",
+  "pairedLabels": [
+    "Tanishmoq"
+  ]
 }

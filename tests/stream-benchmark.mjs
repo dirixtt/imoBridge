@@ -20,7 +20,7 @@ const rows = Array.from({ length: 87 }, (_, i) => {
   return row;
 });
 function run() {
-  const stream = new RollingSigns(policy, phases.margin);
+  const stream = new RollingSigns(policy, phases.rollingMargin);
   let jobs = 0,
     windows = 0,
     finalWindows = 0;

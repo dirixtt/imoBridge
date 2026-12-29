@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-v2",
+  "version": "uzsl-v3",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -69,7 +69,7 @@
     0.94152,
     0.90682,
     0.945,
-    0.85514,
+    0.945,
     0.94326,
     0.945,
     0.88316,
@@ -99,6 +99,10 @@
     "confidence": 0.6,
     "similaritySlack": 0.06
   },
-  "sha256": "53be913dd4473c940ae12b420467585d70417cec1ea7b3a65be3ca39e094de8a",
-  "opset": 17
+  "sha256": "817a9d1829c1970c3f3e5171f210fc1d8ffb37e40285c18596fd5ca69311ec5e",
+  "opset": 17,
+  "prototypePolicy": "Paired centers regularized toward the pooled center, max cosine",
+  "pairedLabels": [
+    "Tanishmoq"
+  ]
 }

@@ -22,7 +22,7 @@ const order = phases.labels.map((_, id) => (id === 2 ? 14 : 0));
 
 function replay(rolling, fps, length, pause) {
   const gate = rolling
-    ? new RollingSigns(model, phases.margin)
+    ? new RollingSigns(model, phases.rollingMargin)
     : new IsolatedSigns(model);
   let count = 0,
     index = 0;

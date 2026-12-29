@@ -7,7 +7,9 @@ const base = "private/uzsl-v2/";
 const contract = JSON.parse(
   readFileSync("packages/recognition/uzsl-model.json"),
 );
-const fixtures = JSON.parse(readFileSync(base + "synthetic.json"));
+const fixtures = JSON.parse(
+  readFileSync("private/uzsl-variants/model-synthetic.json"),
+);
 const prep = JSON.parse(readFileSync(base + "sampler.json"));
 assert.deepEqual(
   Array.from(preparePilot(Float32Array.from(prep.raw))),

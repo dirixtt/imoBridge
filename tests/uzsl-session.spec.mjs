@@ -351,7 +351,7 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   });
   expect(
     await page.evaluate(() => [window.fixture.mode, window.fixture.version]),
-  ).toEqual(["context", "uzsl-context-v1"]);
+  ).toEqual(["context", "uzsl-context-v2"]);
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       replies: 1,
@@ -375,7 +375,7 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   await option.uncheck();
   await expect
     .poll(() => page.evaluate(() => window.fixture.version))
-    .toBe("uzsl-v2");
+    .toBe("uzsl-v3");
   await expect(draft).toHaveValue("Rahmat");
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),

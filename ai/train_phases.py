@@ -18,7 +18,7 @@ from pilot_sources import ROOT
 from train_context import dataset
 from train_pilot import SEED, STEPS
 
-OUT = ROOT / "private/uzsl-phases"
+OUT = ROOT / "private/uzsl-variants"
 REJECT = ["reversed", "reordered", "fragment"]
 
 
@@ -104,6 +104,55 @@ def vary(x):
     return x
 
 
+def shuffled_windows(tracks, copies=72):
+    """Produce partial rolling windows that cross a backwards time jump.
+
+    Rearrange the original observations before sampling. Reject windows that
+    land entirely inside a contiguous part of the movement.
+    """
+    batches = []
+    for x in tracks:
+        size = len(x)
+        if size < 8:
+            raise ValueError("At least eight observations required")
+        # Alternate swapping middle blocks with rotating the whole clip.
+        quarter = size // 4
+        center = size // 2
+        start = torch.full((copies, 1), quarter)
+        end = torch.full((copies, 1), center + quarter)
+        cut = torch.full((copies, 1), center)
+        start[::2] = 0
+        end[::2] = size
+        cut[::6] = size * 2 // 3
+        cut[2::6] = size // 3
+        # Include uneven block lengths as well as exact quarters.
+        cut[1::4] += torch.randint(-1, 2, cut[1::4].shape)
+        jump = start + end - cut
+        # Keep at least a quarter of each adjacent block on both sides.
+        left = start + ((jump - start) * 0.75).long()
+        right = end - ((end - jump) * 0.75).long()
+        a = torch.minimum(left, (size * 0.44 * torch.rand(copies, 1)).long())
+        b = torch.maximum(right, size - (size * 0.44 * torch.rand(copies, 1)).long())
+        a[:16] = 0
+        b[:16] = size
+        positions = a + (b - 1 - a) * torch.linspace(0, 1, STEPS)
+        stride = torch.randint(1, 3, (copies, 1))
+        stride[:16] = 1
+        pos = ((positions / stride).round() * stride).long().clamp(max=size - 1)
+        idx = torch.where(
+            (pos >= start) & (pos < end),
+            start + (pos - jump) % (end - start),
+            pos,
+        )
+        # For a short clip a large stride can miss the jump entirely.
+        missing = (idx[:, 1:] >= idx[:, :-1]).all(1)
+        if missing.any():
+            sample = torch.linspace(0, size - 1, STEPS).round().long()
+            idx[missing] = (sample + size // 2) % size
+        batches.append(x[idx])
+    return torch.stack(batches, 1)
+
+
 def main():
     torch.set_num_threads(1)
     torch.manual_seed(SEED)
@@ -148,8 +197,8 @@ def main():
 
     net = PhaseNet(n + 3)
     opt = torch.optim.AdamW(net.parameters(), lr=0.002)
-    for _ in range(360):
-        x, ids = batch()
+
+    def update(x, ids):
         scores = net(x)
         weight = torch.bincount(ids).float().rsqrt()
         loss = nn.functional.cross_entropy(scores, ids, weight=weight)
@@ -158,6 +207,23 @@ def main():
         opt.zero_grad()
         loss.backward()
         opt.step()
+
+    for _ in range(360):
+        update(*batch())
+
+    # Begin a fresh optimizer on the same fitted backbone.
+    opt = torch.optim.AdamW(net.parameters(), lr=0.00035)
+    torch.manual_seed(SEED + 1)
+
+    # Retain the original mixture while adding shorter windows in which a
+    # phase jump is visible. A contiguous crop alone is ambiguous.
+    jumps = shuffled_windows(tracks)
+    for _ in range(100):
+        x, ids = batch()
+        extra = torch.cat([draw(full, target), draw(jumps, target)])
+        x = torch.cat([x, vary(extra)])
+        ids = torch.cat([ids, y[target], torch.full_like(target, n + 1)])
+        update(x, ids)
     net.eval()
     with torch.no_grad():
         for name, x in [
@@ -189,7 +255,7 @@ def main():
     )
     onnx.checker.check_model(str(model))
     manifest = dict(
-        version="uzsl-phases-v1",
+        version="uzsl-phases-v2",
         status="experimental",
         labels=labels + REJECT,
         shape=list(blank.shape),
@@ -200,12 +266,13 @@ def main():
         bins=4,
         stepsPerBin=6,
         margin=2,
+        rollingMargin=2.75,
         sampling="Same full candidate as the base classifier, including hand masks",
         normalization="Wrist-relative shape, centered wrist and fingertip paths, signed changes",
         sha256=sha256(model.read_bytes()).hexdigest(),
         opset=17,
     )
-    (OUT / "manifest.json").write_text(
+    (OUT / "uzsl-phases.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
     )
     # Only synthetic fixtures may be compared outside private diagnostics.
@@ -216,7 +283,7 @@ def main():
             dict(hands=x.flatten().tolist(), order=net(x)[0].tolist())
             for x in (blank, sample, sample.flip(1))
         ]
-        (OUT / "synthetic.json").write_text(json.dumps(examples))
+        (OUT / "phases-synthetic.json").write_text(json.dumps(examples))
 
 
 if __name__ == "__main__":

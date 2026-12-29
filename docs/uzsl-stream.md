@@ -1,8 +1,8 @@
 # Rolling sign review · stream-v4
 
-Version 4 checks the start and end of hand absence on each tracker reply. It keeps the 8 Hz model input and thresholds from version 3. Version 3 added [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
+Version 4 checks the start and end of hand absence on each tracker reply. It retains the 8 Hz model input. The [current verifier](uzsl-variants.md) applies a stricter margin when searching multiple intervals. Version 3 added [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
 
-This opt-in experiment spots sequences of isolated dictionary titles. It works locally with the existing 20-title hands or face/shoulder model. No new weights or vocabulary. The default isolated gesture mode and personal shortcuts retain their previous policies.
+This opt-in experiment spots sequences of isolated dictionary titles. It works locally with the existing 20-title hands or face/shoulder model. The two classifiers share the updated motion verifier. Personal shortcuts remain independent.
 
 ## Why this changes the result
 

@@ -4,7 +4,7 @@ import { RollingSigns } from "../packages/recognition/stream.ts";
 import { readFileSync } from "node:fs";
 import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
 const fixtures = JSON.parse(
-  readFileSync("private/uzsl-phases/synthetic.json", "utf8"),
+  readFileSync("private/uzsl-variants/phases-synthetic.json", "utf8"),
 );
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -43,7 +43,7 @@ const records = !replay
   : run(`import numpy as np,json,os
 data=[]
 for i,r in enumerate(json.load(open("private/uzsl-v2/sources.json"))):
- if i not in (0,2,3): continue
+ if i not in (0,2,3) and r["title"] != "Tanishmoq": continue
  with np.load(os.path.join(os.environ["PRIVATE_TRACKS"],f"{i}.npz"),allow_pickle=False) as d:
   data.append([r["title"] if r["role"]=="target" else "other",d["hands"].tolist(),d["anchors"].tolist()])
 print(json.dumps(data))`);
@@ -140,9 +140,13 @@ try {
       ];
     });
     const [, a, b] = stimuli.map((x) => x[1]);
+    const forms = stimuli.filter(([label]) => label === "Tanishmoq");
+    assert.equal(forms.length, 2);
     const pair = [...a, ...b];
     const rest = Array(6).fill(empty);
     for (const [name, rows, expected] of [
+      ["variant one", forms[0][1], ["Tanishmoq"]],
+      ["variant two", forms[1][1], ["Tanishmoq"]],
       ["forward", pair, ["Rahmat", "Yordam"]],
       ["other order", [...b, ...a], ["Yordam", "Rahmat"]],
       [
@@ -153,7 +157,7 @@ try {
       ["reverse", [...a.toReversed(), ...b.toReversed()], []],
       ["repeat", [...a, ...rest, ...a], ["Rahmat", "Rahmat"]],
     ]) {
-      const stream = new RollingSigns(policy, phases.margin),
+      const stream = new RollingSigns(policy, phases.rollingMargin),
         words = [];
       for (const [i, row] of [...rows, ...rest].entries()) {
         stream.push(i * 125, row);

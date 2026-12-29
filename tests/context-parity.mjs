@@ -43,7 +43,7 @@ assert.deepEqual(
   Float32Array.from(synthetic[2].flat()),
 );
 const fixtures = JSON.parse(
-  readFileSync("private/uzsl-context/synthetic.json"),
+  readFileSync("private/uzsl-variants/context-synthetic.json"),
 );
 const records =
   process.env.PRIVATE_DIAGNOSTIC === "1"

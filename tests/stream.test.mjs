@@ -23,7 +23,7 @@ function order(id) {
   return phases.labels.map((_, i) => (i === id ? 14 : 0));
 }
 function simulation() {
-  const stream = new RollingSigns(model, phases.margin),
+  const stream = new RollingSigns(model, phases.rollingMargin),
     titles = [];
   let time = 0,
     calls = 0;
@@ -70,7 +70,7 @@ test("static hands, unknown motion, weak similarity and conflicts do not qualify
   assert.deepEqual(titles, []);
 });
 test("overload skips old scans and ignores replies after interruption or pause", () => {
-  const stream = new RollingSigns(model, phases.margin);
+  const stream = new RollingSigns(model, phases.rollingMargin);
   for (let i = 0; i < 9; i++) stream.push(i * 125, hand(i));
   const old = stream.next();
   for (let i = 9; i < 31; i++) stream.push(i * 125, hand(i));
@@ -87,7 +87,7 @@ test("overload skips old scans and ignores replies after interruption or pause",
   assert.equal(stream.next(), undefined);
 });
 test("three endings must agree, malformed worker results fail closed", () => {
-  const stream = new RollingSigns(model, phases.margin);
+  const stream = new RollingSigns(model, phases.rollingMargin);
   for (let i = 0; i < 9; i++) stream.push(i * 125, hand(i));
   const first = stream.next();
   assert.equal(first.finish([output(2)]).title, undefined);
@@ -118,7 +118,7 @@ test("a tracker dropout cannot unlock a duplicate or join partial signs", () => 
 });
 
 test("a 775 ms camera stall preserves the repeat lock and allows a different word", () => {
-  const stream = new RollingSigns(model, phases.margin);
+  const stream = new RollingSigns(model, phases.rollingMargin);
   const titles = [];
   let time = 0;
   for (const id of [2, 2, 3]) {
@@ -140,7 +140,7 @@ test("a 775 ms camera stall preserves the repeat lock and allows a different wor
 
 test("neutral reuses a scan exactly once and still checks both earlier endings", () => {
   for (const delayed of [false, true]) {
-    const stream = new RollingSigns(model, phases.margin);
+    const stream = new RollingSigns(model, phases.rollingMargin);
     for (let i = 0; i < 9; i++) stream.push(125 * i, hand(i));
     const scan = stream.next();
     assert.equal(scan.samples.length, 1);
@@ -164,7 +164,7 @@ test("neutral skips a completed negative scan and checks a newly visible endpoin
   const calls = run(81, 0);
   assert.equal(run(6, null), calls);
   assert.deepEqual(titles, []);
-  const stream = new RollingSigns(model, phases.margin);
+  const stream = new RollingSigns(model, phases.rollingMargin);
   for (let i = 0; i < 9; i++) stream.push(i * 125, hand(i));
   const first = stream.next();
   stream.push(1125, hand(9));
@@ -178,7 +178,7 @@ test("neutral skips a completed negative scan and checks a newly visible endpoin
 });
 
 test("a 1 FPS feed cannot assemble a sign from unrelated frames", () => {
-  const stream = new RollingSigns(model, phases.margin);
+  const stream = new RollingSigns(model, phases.rollingMargin);
   for (let i = 0; i < 30; i++) {
     stream.push(i * 1000, hand(i));
     assert.equal(stream.next(), undefined);
@@ -186,7 +186,7 @@ test("a 1 FPS feed cannot assemble a sign from unrelated frames", () => {
 });
 
 test("an interrupted single-end candidate cannot be verified after a dropout", () => {
-  const stream = new RollingSigns(model, phases.margin);
+  const stream = new RollingSigns(model, phases.rollingMargin);
   for (let i = 0; i < 9; i++) stream.push(i * 125, hand(i));
   stream.next().finish([output(2)]);
   stream.interrupt();
@@ -203,7 +203,7 @@ test("a reversed, reordered or partial motion cannot become a rolling title", ()
     [0, "sequence"],
     [3, "sequence"],
   ]) {
-    const stream = new RollingSigns(model, phases.margin);
+    const stream = new RollingSigns(model, phases.rollingMargin);
     for (let i = 0; i <= 8; i++) stream.push(i * 125, hand(i));
     const first = stream.next();
     assert.equal(first.order, undefined);

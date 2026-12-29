@@ -210,7 +210,7 @@ export function Uzsl({
     if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
     const stream = continuous
-      ? new RollingSigns(contract, phases.margin)
+      ? new RollingSigns(contract, phases.rollingMargin)
       : null;
     let job: ReturnType<RollingSigns["next"]>;
     function pump() {

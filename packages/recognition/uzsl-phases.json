@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-phases-v1",
+  "version": "uzsl-phases-v2",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -40,8 +40,9 @@
   "bins": 4,
   "stepsPerBin": 6,
   "margin": 2,
+  "rollingMargin": 2.75,
   "sampling": "Same full candidate as the base classifier, including hand masks",
   "normalization": "Wrist-relative shape, centered wrist and fingertip paths, signed changes",
-  "sha256": "5c7d69b7a635e88509324d1a145564b5fa3a70cb505cbccccd4cd1a56e56e322",
+  "sha256": "c0792bcf1074bde6309b8f70a247351ebf4f8a786e64c701625b938ee9facd7f",
   "opset": 17
 }

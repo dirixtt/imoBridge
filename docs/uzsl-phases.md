@@ -4,9 +4,9 @@
 
 For a single sign the verifier sees the same complete 24-step interval as the first classification. In rolling mode it checks the winning interval only when checking the two shorter endings. No extra inference is run for the live preview or each search window. The worker verifies the model digest before use. A missing or corrupted model stops recognition and leaves typing available.
 
-The network uses masked finger shape relative to the wrist, centered wrist and fingertip trajectories, and signed changes. Missing slots cannot create velocity. Two temporal convolutions feed four ordered pools of six observations. The pools divide elapsed time, with no annotations for linguistic phases. A title must pass all previous checks and beat every rival in the verifier by at least two logit units. This exploratory margin was selected on the fitted data. A veto cannot replace the word with another title. The UI reports unconfirmed direction or sequence. Percentages remain the original classifier's estimates. Personal shortcuts and explicit speech controls are unchanged.
+The network uses masked finger shape relative to the wrist, centered wrist and fingertip trajectories, and signed changes. Missing slots cannot create velocity. Two temporal convolutions feed four ordered pools of six observations. The pools divide elapsed time, with no annotations for linguistic phases. A title must pass all previous checks and beat every rival in the verifier by at least two logit units in isolated mode and 2.75 in rolling review. Both margins were selected on the fitted data. See [phase v2 training](uzsl-variants.md). A veto cannot replace the word with another title. The UI reports unconfirmed direction or sequence. Percentages remain the original classifier's estimates. Personal shortcuts and explicit speech controls are unchanged.
 
-## Fitted-data diagnostics
+## Phase v1 fitted-data diagnostics
 
 Compared the prior 417a956 decisions and the new gate on the same authorized SHAROIT PLYUS training inventory. All 35 clips were used for training, 22 target examples covering 20 titles and 13 distractors. The two input representations come from the same people and clips. There are **no held-out signers**. No new-person accuracy or false-activation rate can be inferred.
 
@@ -32,7 +32,7 @@ Use the private environment and separate training permissions described in [the 
 
 1. Run `.venv/bin/python ai/train_phases.py` after extraction. Check the private manifest against the pinned contract before deployment.
 2. Run `npm run assets`. A clean checkout obtains the approved artifact by digest from the running site. Release staging uses release/uzsl-phases.bin.
-3. Run `node tests/phase-parity.mjs` after training for the private synthetic fixture. Set CHROMIUM_PATH if required. With PRIVATE_DIAGNOSTIC=1 and the extracted tracks, it also checks the two orders of Rahmat and Yordam, double speed, reversed motions and an intentional repeat. The browser blocks outside requests. Both worker configurations passed all five cases. Maximum absolute error relative to PyTorch was below 0.000006 on three synthetic inputs.
+3. Run `node tests/phase-parity.mjs` after training for the private synthetic fixture. Set CHROMIUM_PATH if required. With PRIVATE_DIAGNOSTIC=1 and the extracted tracks, it also checks the two orders of Rahmat and Yordam, double speed, reversed motions, an intentional repeat and both training examples of Tanishmoq. The browser blocks outside requests. See the versioned results for the current run.
 4. Remove only the temporary arrays from this run. No clips, coordinates or private fixtures are needed in the browser.
 
 ## Worker timing
