@@ -1,3 +1,5 @@
+import handsPolicy from "../recognition/uzsl-model.json" with { type: "json" };
+import contextPolicy from "../recognition/uzsl-context.json" with { type: "json" };
 import type { Anchor } from "../recognition/context";
 import { PoseGate, type PoseState } from "../recognition/poses.ts";
 import type { Point, Prediction } from "../recognition";
@@ -40,6 +42,7 @@ export type Tracking = {
     received: number | null;
     preview: number | null;
     analysisMs: number | null;
+    startup?: "waiting" | "first";
     timing?: {
       prepareMs: number;
       computeMs: number;
@@ -61,6 +64,7 @@ type Reply =
       anchors?: Anchor[];
       computeMs?: number;
       bodyMs?: number;
+      handsMs?: number;
       hands: Detection[];
       poses: Prediction[];
       epoch: number;
@@ -100,11 +104,18 @@ export function trackVideo(
     prepareTotal = 0,
     computeTotal = 0,
     bodyTotal = 0,
+    handsTotal = 0,
     bodyRuns = 0,
     firstResult = true,
     firstMs: number | undefined,
     timed = 0,
     elapsed = 0;
+  const startupGap =
+    mode === "personal"
+      ? Infinity
+      : mode === "context"
+        ? contextPolicy.gapMs
+        : handsPolicy.gapMs;
   let current: Tracking = { status: "loading", hands: [], fps: null };
   function measure() {
     const now = performance.now();
@@ -123,6 +134,13 @@ export function trackVideo(
           received: frames >= received ? rate(frames - received) : null,
           preview: videoFrames ? rate(preview) : null,
           analysisMs: completed ? Math.round(elapsed / completed) : null,
+          // Count every completed analysis. Identify a cold interval so the UI
+          // can explain startup separately from sustained tracking speed.
+          ...(ready && firstResult && busy
+            ? { startup: "waiting" as const }
+            : firstMs !== undefined && firstMs > startupGap
+              ? { startup: "first" as const }
+              : {}),
           ...(timed
             ? {
                 timing: {
@@ -132,9 +150,7 @@ export function trackVideo(
                   ...(bodyRuns
                     ? {
                         context: {
-                          handsMs: Math.round(
-                            (computeTotal - bodyTotal) / timed,
-                          ),
+                          handsMs: Math.round(handsTotal / timed),
                           bodyMs: Math.round(bodyTotal / bodyRuns),
                         },
                       }
@@ -150,7 +166,7 @@ export function trackVideo(
     started = now;
     received = frames;
     preview = completed = elapsed = 0;
-    prepareTotal = computeTotal = timed = bodyTotal = bodyRuns = 0;
+    prepareTotal = computeTotal = timed = bodyTotal = handsTotal = bodyRuns = 0;
     firstMs = undefined;
   }
   function startMeter() {
@@ -209,7 +225,8 @@ export function trackVideo(
       throw error;
     }
     captureMs = performance.now() - time;
-    watchdog = setTimeout(fail, 10000);
+    // The first task also compiles the CPU graph on slower browsers.
+    watchdog = setTimeout(fail, firstResult ? 30000 : 10000);
   }
 
   // Retain just a frame counter while busy. Copy the newest video frame
@@ -320,13 +337,15 @@ export function trackVideo(
         void pump();
         return;
       }
-      const cold = firstResult;
-      firstResult = false;
       if (data.epoch !== epoch) {
         void pump();
         return;
       }
+      const cold = firstResult;
+      firstResult = false;
       const captured = lastCapture;
+      const latency = performance.now() - captured;
+      const staleStart = cold && latency > startupGap && latest !== consumed;
       idleSince = data.hands.length ? Infinity : Math.min(captured, idleSince);
       completed++;
       if (
@@ -335,19 +354,33 @@ export function trackVideo(
       ) {
         prepareTotal += captureMs;
         computeTotal += data.computeMs;
+        let serialBody = 0;
         if (
           typeof data.bodyMs === "number" &&
           data.bodyMs >= 0 &&
           data.bodyMs <= data.computeMs
         ) {
+          serialBody = data.bodyMs;
           bodyTotal += data.bodyMs;
           bodyRuns++;
         }
-        if (cold) firstMs = Math.round(data.computeMs);
+        // In parallel mode the two execution intervals can overlap. Older
+        // cached workers supply only the total and serial pose duration.
+        handsTotal +=
+          typeof data.handsMs === "number" &&
+          Number.isFinite(data.handsMs) &&
+          data.handsMs >= 0
+            ? data.handsMs
+            : data.computeMs - serialBody;
+        if (cold) firstMs = Math.round(latency);
         timed++;
       }
-      elapsed += performance.now() - captured;
+      elapsed += latency;
       void pump();
+      // A newer frame is already available beyond the model's normal gap.
+      // Avoid locking an empty recognizer on a hand from several seconds ago.
+      // Later gaps still go through the normal interruption and repeat gates.
+      if (staleStart) return;
       observe?.(
         captured,
         data.hands.map((d) => d.points),

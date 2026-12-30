@@ -334,7 +334,13 @@ export function CameraPanel({
                 ? t.slowInput
                 : metrics.rates.preview !== null && metrics.rates.preview < 8
                   ? t.slowPreview
-                  : t.slowAnalysis}
+                  : metrics.rates.startup === "waiting"
+                    ? t.waitingFirst
+                    : metrics.rates.startup === "first"
+                      ? t.startupRate
+                      : contextual && timing?.context
+                        ? t.slowContext
+                        : t.slowAnalysis}
             </span>
           )}
         </div>

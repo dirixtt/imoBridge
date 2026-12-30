@@ -93,8 +93,10 @@ try {
             send(data, ...rest);
           };
           this.addEventListener("message", ({ data }) => {
-            if (data.type === "ready")
+            if (data.type === "ready") {
               window.boot.vision = performance.now() - window.epoch;
+              window.boot.parallelPose = data.parallelPose === true;
+            }
             if (data.type === "result")
               window.boot.first ??= performance.now() - window.epoch;
             if (data.type === "result")
@@ -103,6 +105,7 @@ try {
                 captured,
                 compute: data.computeMs,
                 body: data.bodyMs,
+                handMs: data.handsMs ?? data.computeMs - (data.bodyMs ?? 0),
                 anchors: data.anchors?.length ?? 0,
                 sent,
                 worker: performance.now() - sent,
@@ -372,6 +375,14 @@ try {
       directFrames: rows.filter((r) => r.direct).length,
       inputWidths: [...new Set(rows.map((r) => r.width))],
       prepareMs: quantiles(rows.map((r) => r.prepare)),
+      parallelPose: boot.parallelPose,
+      handsMs: quantiles(rows.map((r) => r.handMs).filter(Number.isFinite)),
+      poseRuns: rows.filter((r) => Number.isFinite(r.body)).length,
+      overlapMs: quantiles(
+        rows
+          .filter((r) => Number.isFinite(r.body))
+          .map((r) => Math.max(0, r.handMs + r.body - r.compute)),
+      ),
       poseMs: quantiles(rows.map((r) => r.body).filter(Number.isFinite)),
       ...(rows.every((r) => Number.isFinite(r.compute))
         ? {

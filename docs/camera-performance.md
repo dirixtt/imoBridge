@@ -14,6 +14,51 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-30 • First capture and overlapping hand and pose analysis
+
+In one pre-change nine-second trial with the optional face and shoulders mode, input reached 17.44 FPS and preview 13.11 FPS. The tracker completed 9 analyses, or 1 FPS. Median / p95 computation took 672 / 2213 ms. Median / p95 frame preparation took 0 / 0.1 ms. Five intervals exceeded 550 ms. Both hands were found each time. The first graph call took 5.89 s. Another baseline managed 2.50 FPS in context mode and 3.26 FPS with hands only. These results reproduce a processing bottleneck on a shared machine. They cannot identify the precise cause on a particular phone or laptop.
+
+**First capture.** The tracker can report ready before the first CPU graph call finishes. For example, a 3.5-second first result delivered after classifier initialization used to seed a partial gesture. The fresh frame would then trigger the interruption lock. A synthetic browser test left the draft empty on e054e08. The new build inserted the expected simulated Rahmat once. This tests timing with injected replies only.
+
+The first call gets up to 30 seconds, subsequent calls still get 10 seconds. When new video has arrived and a cold UzSL result is already older than the selected model's normal gap, count the completed analysis but skip its overlay and recognition input. Keep the newest frame. An isolated first image without a newer capture still goes through. Subsequent stalls keep the interruption and duplicate guards. The meter flags startup separately, retains unadjusted completion rates, and measures the first capture through worker reply. A slow source or preview still takes precedence in the advice.
+
+**Context processing.** On browsers exposing at least two logical processors and nested dedicated workers, send the same capture to a local pose helper when pose is due. Start the hand graph immediately, then wait for matching time and epoch before emitting either result. Use the existing full 640 × 480 input in these tests, the original model files and the same 250 ms sampling rule. The first frame of a new epoch always refreshes pose. Each worker closes its own frame. Only one capture is outstanding, with no pending image queue. Use serial inference on one core or when helper startup, frame cloning or the reply fails. The default hands-only and personal modes do not start a helper.
+
+Hand and body durations may overlap. Compare wall time for the entire request, not their sum. Positive overlap measures the simultaneous portion of the two computations. Under a shared CPU budget, running both graphs can increase contention and is not guaranteed to help. Moving only the word classifier to a server would leave both expensive tracking graphs local. No frames, points or speech are sent for recognition.
+
+### Comparison with e054e08
+
+Two generated moving palms on a 640 × 480 canvas requested at 24 FPS. The app used real MediaPipe and ONNX Runtime Web on two shared logical CPUs with Chromium 156. For each local static build set `ROLLING=1 MOVE_PALM=1 PALM_FIXTURE=2 CONTEXT=1 BENCH_MS=12000` and `BENCH_URL` to the loopback site. Use `npm run bench:vision` in fresh browser processes. The benchmark measured 12 seconds after warmup in order old, new, new, old. The table averages each pair of run rates and individual median / p95 measurements. CPU is summed across Chromium processes relative to one logical CPU. Results precede a guard for child-worker load errors and malformed timing data, neither triggered here.
+
+| Context enabled | Before | After |
+| --- | ---: | ---: |
+| Received FPS | 22.70 | 23.24 |
+| Preview callbacks per second | 21.91 | 22.66 |
+| Hand analyses per second | 3.17 | 5.46 |
+| CPU | 153% | 161% |
+| MediaPipe wall time, ms | 291.3 / 530.6 | 176.3 / 321.7 |
+| Hands and pose overlap, ms per pose call | 0 / 0 | 122.7 / 279.4 |
+| ONNX three passes plus order check, ms | 9.4 / 23.5 | 9.2 / 18.1 |
+| Two hands found / completed analyses | 76 / 76 | 131 / 131 |
+| Capture intervals above 550 ms | 2 | 1 |
+
+The ONNX probe runs blank inputs after stopping the camera. No human pose or gesture is implied by a drawing. With the body option on, no live word-classifier jobs qualified during the measured windows. CPU contention varied considerably. Serial trials ranged from 2.92 to 3.42 FPS and parallel trials from 4.00 to 6.92. These results do not establish sustained 10–15 FPS. One separate pre-change run timed out waiting for a usable state on resume. Each of the four paired runs resumed successfully.
+
+Run `node tests/pose-worker-parity.mjs` against a loopback build with `BENCH_URL` and `CHROMIUM_PATH`. With generated images and the real CPU graphs, all 48 comparisons matched the serial reference exactly, including both hand and body outputs. Each path used 12 captures with alternating VideoFrame and ImageBitmap inputs, one epoch change and five pose refreshes. The checks cover the parallel path, unsupported workers, initialization failure and rejection of a mismatched epoch. No live recording, human signing, microphone, Windows audio device or call was used.
+
+A separate hand-only comparison used the same procedure with `CONTEXT=0`. The first old/new pair preceded the full test suite. The reversed pair followed it. Both builds use the same hand graph with no pose helper. This is a check for side effects under variable load.
+
+| Hands only | Before | After |
+| --- | ---: | ---: |
+| Received FPS | 22.82 | 22.16 |
+| Preview FPS | 22.12 | 21.59 |
+| Analysis FPS | 5.17 | 5.25 |
+| CPU % | 149.00 | 146.50 |
+| MediaPipe wall time, ms | 177.10 / 344.65 | 187.35 / 305.40 |
+| Live ONNX requests, ms | 16.45 / 55.25 | 14.35 / 55.80 |
+
+Analysis rates in run order were 4.16, 3.5, 7, 6.17 FPS. The live request includes search and verification work when requested. It excludes the time to perform a sign or wait for an ending. No end-of-sign latency or signer accuracy was measured. On the affected hardware, repeat both modes during a call, with the same camera and lighting. Record the local counters only.
+
 ## 2026-12-29 • Paired prototypes and PhaseNet v2
 
 Compared 03ba559 (A) with ddd67af (B) on the same generated 640 × 480 moving palms in rolling review. The tracker and ONNX worker files were byte-identical across releases. Chromium 156 was limited to the same two shared logical CPUs, with fresh processes, warmup and 12 measured seconds per trial. The previous deployment was served locally with its own pinned model digests. The two blocks ran A B B A then B A A B. The host was slower than during the earlier release-timing trials.

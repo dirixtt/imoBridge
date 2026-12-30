@@ -62,7 +62,16 @@ async function injectWorkers(page) {
                 [0.35, 0.4],
               ].map(([x, y]) => ({ x, y, visibility: 1 }))
             : undefined;
-          this.reply({ type: "result", epoch, hands, poses: [], anchors });
+          const data = { type: "result", epoch, hands, poses: [], anchors };
+          if (state.cold && state.captures === 1) {
+            // Hold a first frame until the classifier and newer video are ready.
+            state.releaseCold = () => {
+              capture += state.cold;
+              this.reply({ ...data, computeMs: state.cold });
+            };
+            return;
+          }
+          this.reply(data);
           return;
         }
         const outputs = samples.map(() => ({
@@ -500,5 +509,39 @@ test("synthetic order veto blocks a confident title until a complete sign", asyn
     });
     await expect(draft).toHaveValue(orderId === 2 ? "Test Rahmat" : "Test");
   }
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("a delayed first hand cannot lock the next synthetic sign on startup", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.goto("/");
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      cold: 3500,
+      replies: 1,
+      frames: 25,
+      id: 2,
+    }),
+  );
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 30000,
+  });
+  await page.waitForFunction(() => window.fixture.releaseCold !== undefined);
+  await page.evaluate(async () => {
+    const preview = document.querySelector("video");
+    await new Promise((resolve) =>
+      preview.requestVideoFrameCallback(() =>
+        preview.requestVideoFrameCallback(resolve),
+      ),
+    );
+    window.fixture.releaseCold();
+  });
+  await expect(page.locator(".entry textarea")).toHaveValue("Rahmat", {
+    timeout: 25000,
+  });
+  await expect(page.locator(".uz-source li")).toHaveText(["Rahmat"]);
   await page.locator(".live-controls .secondary").click();
 });

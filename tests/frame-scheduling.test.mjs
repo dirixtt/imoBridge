@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { trackVideo } from "../packages/vision/camera.ts";
 
+import { IsolatedSigns, packHands } from "../packages/recognition/live.ts";
+import { RollingSigns } from "../packages/recognition/stream.ts";
+import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
+import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
+
 test("synthetic video skips queued frames, counts completions and ignores pre-pause replies", async (t) => {
   let now = 100,
     frames = 0,
@@ -163,7 +168,7 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
     index++;
     callback();
   };
-  const reply = (bodyMs) =>
+  const reply = (bodyMs, handsMs) =>
     worker.onmessage({
       data: {
         type: "result",
@@ -172,6 +177,7 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
         poses: [],
         computeMs: 13.5,
         bodyMs,
+        handsMs,
       },
     });
   await show();
@@ -197,13 +203,18 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
   assert.deepEqual(latest.rates.timing, {
     prepareMs: 0,
     computeMs: 13.5,
-    firstMs: 14,
+    firstMs: 20,
     context: { handsMs: 9, bodyMs: 9 },
   });
   await show();
-  reply();
+  // 12 ms of hands and 9 ms of pose overlap in 13.5 ms of wall time.
+  reply(9, 12);
   tick(1900);
-  assert.deepEqual(latest.rates.timing, { prepareMs: 0, computeMs: 13.5 });
+  assert.deepEqual(latest.rates.timing, {
+    prepareMs: 0,
+    computeMs: 13.5,
+    context: { handsMs: 12, bodyMs: 9 },
+  });
   tick(2000);
   assert.equal(latest.rates.timing, undefined);
   tracker.dispose();
@@ -220,4 +231,105 @@ test("synthetic UzSL capture falls back without counting rejected frames or queu
   await show();
   assert.equal(sent.at(-1).opts.resizeWidth, 640);
   assert.equal(sent.at(-1).opts.resizeHeight, 480);
+});
+// A cold graph can spend several seconds on its first frame. Its reply
+// must count as completed work without becoming the start of a new sign.
+test("cold tracker timings stay truthful and a fresh movement works immediately", async (t) => {
+  let now = 100,
+    next,
+    latest;
+  const sent = [],
+    seen = [];
+  const video = {
+    videoWidth: 640,
+    videoHeight: 480,
+    readyState: 4,
+    requestVideoFrameCallback(fn) {
+      next = fn;
+      return 1;
+    },
+    cancelVideoFrameCallback() {
+      next = undefined;
+    },
+  };
+  const worker = {
+    postMessage({ time }) {
+      sent.push(time);
+    },
+    terminate() {},
+  };
+  globalThis.Worker = function () {
+    return worker;
+  };
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  t.mock.method(performance, "now", () => now);
+  const isolated = new IsolatedSigns(policy);
+  const rolling = new RollingSigns(policy, phases.rollingMargin);
+  const tracker = trackVideo(
+    video,
+    (frame) => (latest = frame),
+    (time, hands) => {
+      seen.push(time);
+      const row = packHands(hands, 4 / 3);
+      assert.notEqual(isolated.push(time, row), "interrupted");
+      assert.notEqual(rolling.push(time, row), "interrupted");
+    },
+    "uzsl",
+  );
+  t.after(() => {
+    tracker.dispose();
+    delete globalThis.Worker;
+    delete globalThis.createImageBitmap;
+  });
+  const tick = async (ms) => {
+    now += ms;
+    t.mock.timers.tick(ms);
+    next();
+    await Promise.resolve();
+  };
+  const result = (i, computeMs = 50) =>
+    worker.onmessage({
+      data: {
+        type: "result",
+        epoch: 0,
+        computeMs,
+        poses: [],
+        hands: [
+          {
+            side: "Right",
+            confidence: 1,
+            points: Array.from({ length: 21 }, () => ({
+              x: 0.2 + 0.04 * i,
+              y: 0.5,
+              z: 0,
+            })),
+          },
+        ],
+      },
+    });
+  worker.onmessage({ data: { type: "ready", gestures: false } });
+  await tick(0);
+  for (let i = 0; i < 6; i++) await tick(2000);
+  assert.equal(latest.fps, 0);
+  assert.equal(latest.rates.startup, "waiting");
+  assert.deepEqual(sent, [100]);
+  result(0, 12000);
+  await Promise.resolve();
+  assert.deepEqual(sent, [100, 12100]);
+  assert.equal(latest.hands.length, 0);
+  for (let i = 1; i <= 16; i++) {
+    result(i);
+    await tick(125);
+  }
+  assert.equal(seen[0], 12100);
+  assert.equal(seen.length, 16);
+  assert.equal(latest.fps, 9);
+  assert.equal(latest.rates.startup, "first");
+  assert.equal(latest.rates.timing.firstMs, 12000);
+  assert.equal(isolated.complete().reviewOnly, false);
+  assert.ok(rolling.next());
+  await tick(2000);
+  assert.equal(latest.rates.startup, undefined);
+  assert.equal(latest.fps, 0);
 });

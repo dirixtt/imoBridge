@@ -81,3 +81,7 @@ Compared the previous and updated hosted builds in Chromium 156 on two logical C
 | Gaps beyond the tracking limit | 0 | 0 |
 
 The 1 FPS report did not reproduce. Vision still dominates. These runs are below the 10–15 analysis FPS target and do not establish a speedup. Worker time excludes user motion, release and end-to-text delay. The measurements support keeping inference on-device. Reproduce with two local static builds and set `BENCH_URL` per build, `ROLLING=1 MOVE_PALM=1 PALM_FIXTURE=2 BENCH_MS=12000` for `npm run bench:vision`.
+
+## 2026-12-30 • Camera startup and pose processing
+
+The [camera experiment](camera-performance.md) reproduced 1 FPS in a constrained two-core run with body references enabled. A stale first-frame result could block the first sign until release. Corrected that startup path, kept raw completion counts and added localized advice. Context mode can now compute hands and body in parallel on the same frame with serial fallback. In four synthetic moving-palm trials, mean context analysis changed from 3.17 to 5.46 FPS with CPU from 153% to 161% of one logical processor. Matched all 48 local graph comparisons. Measurements vary with host load, and the 10–15 FPS goal remains open. No change to the 20 dictionary labels or weights. The previous experiment's media and extracted arrays were absent. No new training media was fetched.
