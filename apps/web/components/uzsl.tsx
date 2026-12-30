@@ -18,6 +18,7 @@ import {
   type Output,
 } from "@bridge/recognition/live";
 import { motionIssue, type MotionIssue } from "@bridge/recognition/phases";
+import boundary from "@bridge/recognition/uzsl-starts.json";
 import phases from "@bridge/recognition/uzsl-phases.json";
 import { RollingSigns } from "@bridge/recognition/stream";
 import { packContext, type Anchor } from "@bridge/recognition/context";
@@ -210,7 +211,7 @@ export function Uzsl({
     if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
     const stream = continuous
-      ? new RollingSigns(contract, phases.rollingMargin)
+      ? new RollingSigns(contract, phases.rollingMargin, boundary)
       : null;
     let job: ReturnType<RollingSigns["next"]>;
     function pump() {
@@ -219,10 +220,14 @@ export function Uzsl({
       job = stream.next();
       if (!job) return;
       timer = setTimeout(fail, 8000);
-      worker!.postMessage({ samples: job.samples, order: job.order }, [
-        ...job.samples.map((row) => row.buffer),
-        ...(job.order ? [job.order.buffer] : []),
-      ]);
+      worker!.postMessage(
+        { samples: job.samples, order: job.order, trace: job.trace },
+        [
+          ...job.samples.map((row) => row.buffer),
+          ...(job.order ? [job.order.buffer] : []),
+          ...(job.trace ? [job.trace.buffer] : []),
+        ],
+      );
     }
     let worker: Worker | undefined,
       pending: "preview" | "final" | null = null,
@@ -295,7 +300,12 @@ export function Uzsl({
         worker.onmessage = ({
           data,
         }: {
-          data: { ready?: boolean; outputs?: Output[]; order?: number[] };
+          data: {
+            ready?: boolean;
+            outputs?: Output[];
+            order?: number[];
+            starts?: number[];
+          };
         }) => {
           if (stopped) return;
           clearTimeout(timer);
@@ -371,7 +381,11 @@ export function Uzsl({
               return;
             }
             try {
-              const result = completed.finish(data.outputs, data.order);
+              const result = completed.finish(
+                data.outputs,
+                data.order,
+                data.starts,
+              );
               if (result) {
                 setScores({ live: true, items: result.scores });
                 if (result.issue) show(result.issue);
@@ -427,7 +441,11 @@ export function Uzsl({
             }
           } else fail();
         };
-        worker.postMessage({ load: contract, phases });
+        worker.postMessage({
+          load: contract,
+          phases,
+          boundary: continuous ? boundary : undefined,
+        });
       } catch {
         fail();
       }

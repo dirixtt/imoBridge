@@ -1,6 +1,6 @@
 // Single-threaded, same-origin CPU inference. Accept only the pinned release.
 importScripts("/uzsl/ort.wasm.min.js");
-let session, phases;
+let session, phases, boundaries;
 async function load(contract, expected) {
   const { sha256, shape } = contract;
   if (!/^[0-9a-f]{64}$/.test(sha256) || shape.join() !== "1,24,2,43")
@@ -26,18 +26,18 @@ async function load(contract, expected) {
     throw Error();
   return model;
 }
-async function checkOrder(data) {
-  if (!phases || !(data instanceof Float32Array) || data.length !== 24 * 86)
+async function checkWindow(net, name, data) {
+  if (!net || !(data instanceof Float32Array) || data.length !== 24 * 86)
     throw Error();
   const hands = new ort.Tensor("float32", data, [1, 24, 2, 43]);
   try {
-    const { order } = await phases.run({ hands });
+    const output = (await net.run({ hands }))[name];
     try {
-      if (order.data.length !== 24 || !order.data.every(Number.isFinite))
+      if (output.data.length !== 24 || !output.data.every(Number.isFinite))
         throw Error();
-      return Array.from(order.data);
+      return Array.from(output.data);
     } finally {
-      order.dispose();
+      output.dispose();
     }
   } finally {
     hands.dispose();
@@ -65,13 +65,19 @@ self.onmessage = async ({ data }) => {
     if (data.load) {
       session = await load(data.load, "logits,similarity");
       if (data.phases) phases = await load(data.phases, "order");
+      if (data.boundary) boundaries = await load(data.boundary, "starts");
       self.postMessage({ ready: true });
       return;
     }
     const outputs = [];
     for (const sample of data.samples) outputs.push(await infer(sample));
-    const order = data.order ? await checkOrder(data.order) : undefined;
-    self.postMessage({ outputs, order });
+    const order = data.order
+      ? await checkWindow(phases, "order", data.order)
+      : undefined;
+    const starts = data.trace
+      ? await checkWindow(boundaries, "starts", data.trace)
+      : undefined;
+    self.postMessage({ outputs, order, starts });
   } catch {
     self.postMessage({ failed: true });
   }

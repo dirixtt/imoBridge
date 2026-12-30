@@ -179,7 +179,7 @@
   "streamLimit": "Confirm or remove words to continue.",
   "streamWaiting": "For the first estimate, move for at least one second with a hand visible in at least 8 frames.",
   "streamReady": "Ready. Show signs in sequence.",
-  "streamInstruction": "Tap an incorrect word to remove it. To repeat the same sign, select Repeat sign or briefly move your hands out of frame.",
+  "streamInstruction": "Show 2–3 different signs in a row. Tap an incorrect word to remove it. To repeat the same sign, select Repeat sign or briefly move your hands out of frame.",
   "contextTitle": "Face and shoulders · test",
   "contextOverlay": "Points",
   "contextOff": "Use hand positions relative to the face and shoulders. Processed on this device without recording. FPS may decrease.",

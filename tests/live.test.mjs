@@ -195,3 +195,21 @@ test("two empty frames across a stall do not release a manually finished sign", 
   assert.equal(gate.push(4025, blank), "ready");
   assert.equal(gate.push(4100, frame(0)), "collecting");
 });
+
+test("12–16 second motions require review and an overrun requires release", () => {
+  for (const length of [97, 113, 129, 130]) {
+    const gate = new IsolatedSigns(policy);
+    let last;
+    for (let i = 0; i < length; i++) last = gate.push(i * 125, frame(i));
+    const segment = gate.complete();
+    if (length === 130) {
+      assert.equal(last, "release");
+      assert.equal(segment, null);
+      assert.equal(gate.push(130 * 125, frame(130)), null);
+    } else {
+      assert.equal(segment.reviewOnly, true);
+      assert.equal(segment.samples.length, 3);
+      assert.equal(segment.samples[0][0], frame(0)[0]);
+    }
+  }
+});

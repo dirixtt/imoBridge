@@ -179,7 +179,7 @@
   "streamLimit": "Davom etish uchun so‘zlarni tasdiqlang yoki olib tashlang.",
   "streamWaiting": "Dastlabki baho uchun kamida bir soniya harakat qiling. Qo‘l kamida 8 kadrda ko‘rinishi kerak.",
   "streamReady": "Tayyor. Ishoralarni ketma-ket ko‘rsating.",
-  "streamInstruction": "Xato so‘zni olib tashlash uchun ustiga bosing. Xuddi shu ishorani takrorlash uchun “Ishorani takrorlash” tugmasini bosing yoki qo‘llaringizni qisqa vaqtga kadrdan chiqaring.",
+  "streamInstruction": "Ketma-ket 2–3 xil ishora ko‘rsating. Xato so‘zni olib tashlash uchun ustiga bosing. Xuddi shu ishorani takrorlash uchun “Ishorani takrorlash” tugmasini bosing yoki qo‘llaringizni qisqa vaqtga kadrdan chiqaring.",
   "contextTitle": "Yuz va yelka · sinov",
   "contextOverlay": "Nuqtalar",
   "contextOff": "Qo‘llarning yuz va yelkalarga nisbatan joylashuvini hisobga olish. Video qurilmada qayta ishlanadi, yozib olinmaydi. FPS pasayishi mumkin.",

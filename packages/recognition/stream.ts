@@ -1,5 +1,6 @@
 import {
   difference,
+  maxSignMs,
   rankTitles,
   resolveTitle,
   sample,
@@ -11,10 +12,15 @@ import {
 import { motionIssue, type MotionIssue } from "./phases.ts";
 import { pilotWidth } from "./pilot.ts";
 
-// stream-v4 uses the same 8 Hz clock and three endings as time-v3.
+// stream-v5 uses the same 8 Hz clock and three endings as time-v3.
 // Search once per window, then verify only the best plausible interval.
 const spans = [1375, 1875, 2375, 2875, 3875, 4875, 5875, 7875, 9875];
-type Scan = { windows: Observation[][]; end: number; terminal: boolean };
+type Scan = {
+  windows: Observation[][];
+  end: number;
+  terminal: boolean;
+  retrospective: boolean;
+};
 type Hit = {
   id: number;
   start: number;
@@ -29,20 +35,34 @@ type Check = {
   window: Observation[];
 };
 type Event = { scores: Candidate[]; title?: string; issue?: MotionIssue };
+type StartPolicy = {
+  threshold: number;
+  endThreshold: number;
+  lookahead: number;
+};
+type Tracked = Observation & { moved: boolean; onset?: number };
 type Request = {
   samples: Float32Array[];
   order?: Float32Array;
-  finish: (outputs: Output[], order?: number[]) => Event | null;
+  trace?: Float32Array;
+  finish: (
+    outputs: Output[],
+    order?: number[],
+    starts?: number[],
+  ) => Event | null;
 };
 
 export class RollingSigns {
   private policy: Policy;
   private margin: number;
-  private rows: (Observation & { moved: boolean })[] = [];
+  private rows: Tracked[] = [];
+  private onset?: StartPolicy;
   private last = -Infinity;
   private due = -Infinity;
   private empty = -Infinity;
   private motion = -Infinity;
+  private pendingEnd?: number;
+  private lastCut = -Infinity;
   private scanned = -Infinity;
   private consumed = -Infinity;
   private lastId = -1;
@@ -53,8 +73,9 @@ export class RollingSigns {
   private epoch = 0;
   private inFlight = false;
 
-  constructor(policy: Policy, margin: number) {
+  constructor(policy: Policy, margin: number, onset?: StartPolicy) {
     this.margin = margin;
+    this.onset = onset;
     this.policy = policy;
   }
 
@@ -69,6 +90,8 @@ export class RollingSigns {
       this.consumed =
         -Infinity;
     this.lastId = -1;
+    this.pendingEnd = undefined;
+    this.lastCut = -Infinity;
     this.previous = this.check = this.atEnd = undefined;
     this.closed = false;
     this.inFlight = false;
@@ -126,7 +149,10 @@ export class RollingSigns {
     const moved = !!prev && difference(prev.row, row) > 0.012;
     if (moved) this.motion = time;
     this.rows.push({ time, row, moved });
-    while (this.rows.length > 82 || time - this.rows[0].time > 10125)
+    while (
+      this.rows.length > (this.policy.fps * maxSignMs) / 1000 + 1 ||
+      time - this.rows[0].time > maxSignMs
+    )
       this.rows.shift();
     if (!prev) return "collecting";
   }
@@ -136,16 +162,29 @@ export class RollingSigns {
     const last = rows.at(-1);
     if (!last || !Number.isFinite(this.motion)) return;
     const still = last.time - this.motion >= 375;
-    const terminal = this.closed || still;
-    const end = last.time;
-    if (still && !this.closed && end - this.motion > 1250) return;
-    if (end <= this.scanned || (!this.closed && end - this.scanned < 250))
+    // A strong transition may locate an ending that fell between scans.
+    // Consume the single hint once. New motion takes priority over stale cuts.
+    const cut = this.pendingEnd;
+    this.pendingEnd = undefined;
+    const retrospective =
+      cut !== undefined &&
+      cut > this.consumed + 1000 &&
+      this.last - cut <= 1250 &&
+      !this.closed;
+    const terminal = this.closed || still || retrospective;
+    const end = retrospective ? cut : last.time;
+    if (!retrospective && still && !this.closed && end - this.motion > 1250)
+      return;
+    if (
+      !retrospective &&
+      (end <= this.scanned || (!this.closed && end - this.scanned < 250))
+    )
       return;
     const clip = rows.filter(
       (r) => r.time <= end && r.time > this.consumed - 250,
     );
     if (clip.length < 8 || end - clip[0].time < 1000) return;
-    this.scanned = end;
+    if (!retrospective) this.scanned = end;
     const starts = new Set([0]);
     for (const span of spans) {
       const i = clip.findIndex((r) => r.time >= end - span);
@@ -159,24 +198,40 @@ export class RollingSigns {
         break;
       }
     }
+    // Search a learned start alongside the fixed spans. It cannot emit a
+    // title, reset a repeat lock or bypass the three-ending and phase checks.
+    if (this.onset && this.lastId > 0) {
+      let strongest = this.onset.threshold,
+        at = -1;
+      for (let i = 1; i <= clip.length - 8; i++) {
+        const score = clip[i].onset ?? 0;
+        if (score >= strongest && end - clip[i].time >= 1000) {
+          strongest = score;
+          at = i;
+        }
+      }
+      if (at >= 0) starts.add(at);
+    }
     // The first row of a window cannot count motion from outside it.
+    // Three changes in a short, mostly held fragment can look like a whole
+    // sign when a longer movement is slow. Count only changes inside the clip.
     let changes = 0,
-      thirdFromLast = 0;
+      fourthFromLast = 0;
     for (let i = clip.length - 1; i > 0; i--) {
-      if (clip[i].moved && ++changes === 3) {
-        thirdFromLast = i;
+      if (clip[i].moved && ++changes === 4) {
+        fourthFromLast = i;
         break;
       }
     }
     const windows = Array.from(starts)
       .filter(
         (i) =>
-          i < thirdFromLast &&
+          i < fourthFromLast &&
           clip.length - i >= 8 &&
           end - clip[i].time >= 1000,
       )
       .map((i) => clip.slice(i));
-    if (windows.length) return { windows, end, terminal };
+    if (windows.length) return { windows, end, terminal, retrospective };
   }
 
   // Only one inference message may be outstanding. Results from a reset,
@@ -194,14 +249,25 @@ export class RollingSigns {
     const samples = check
       ? [125, 250].map((delta) => sample(check.window, check.end - delta))
       : scan!.windows.map((w) => sample(w, scan!.end));
+    // Consecutive observations preserve local changes in speed. The optional
+    // start model shares the current worker request.
+    const recent =
+      scan && !scan.retrospective && this.onset && !this.closed
+        ? this.rows.slice(-24)
+        : [];
+    const trace = recent.length ? new Float32Array(24 * pilotWidth) : undefined;
+    recent.forEach((item, i) =>
+      trace!.set(item.row, (24 - recent.length + i) * pilotWidth),
+    );
     this.inFlight = true;
     let done = false;
     return {
       samples,
+      trace,
       // Verify the exact candidate that won the search. Its original buffer
       // was transferred to the worker, so sample the same immutable rows.
       order: check ? sample(check.window, check.end) : undefined,
-      finish: (outputs, order) => {
+      finish: (outputs, order, starts) => {
         if (done || this.epoch !== epoch) return null;
         done = true;
         this.inFlight = false;
@@ -216,6 +282,32 @@ export class RollingSigns {
           this.previous = undefined;
           return null;
         }
+        if (trace && this.onset) {
+          if (
+            !Array.isArray(starts) ||
+            starts.length !== 24 ||
+            !starts.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)
+          )
+            throw Error("Invalid onset scores");
+          // Only use positions with both history and lookahead. These
+          // references identify the original rows even if capture moved on.
+          for (let i = 4; i < recent.length - this.onset.lookahead; i++) {
+            const score = starts[24 - recent.length + i];
+            recent[i].onset = score;
+            // Only the newest two eligible positions can propose an end.
+            // A retrospective scan never generates another one.
+            const cut = recent[i - 1].time;
+            if (
+              i >= recent.length - this.onset.lookahead - 2 &&
+              score >= this.onset.endThreshold &&
+              cut > this.lastCut + 1000 &&
+              cut > this.consumed + 1000
+            ) {
+              this.pendingEnd = cut;
+              this.lastCut = cut;
+            }
+          }
+        }
         return check
           ? this.verify(check, outputs, order)
           : this.choose(scan!, outputs, ranked);
@@ -224,7 +316,7 @@ export class RollingSigns {
   }
 
   private choose(
-    { windows, end, terminal }: Scan,
+    { windows, end, terminal, retrospective }: Scan,
     outputs: Output[],
     ranked: Candidate[][],
   ): Event | null {
@@ -250,11 +342,11 @@ export class RollingSigns {
       best.id === this.lastId ||
       (conflict && best.quality - conflict.quality < 0.012)
     ) {
-      this.previous = undefined;
+      if (!retrospective) this.previous = undefined;
       return { scores: hits[0].scores };
     }
     const previous = this.previous;
-    this.previous = { id: best.id, end };
+    if (!retrospective) this.previous = { id: best.id, end };
     // One confident frame is insufficient. Require supporting evidence at
     // another endpoint, or verify at the actual end of a moving segment.
     const supported =
@@ -298,6 +390,7 @@ export class RollingSigns {
       this.margin,
     );
     if (issue) return { scores, issue };
+    this.atEnd = undefined;
     this.consumed = end;
     this.previous = undefined;
     this.lastId = hit.id;

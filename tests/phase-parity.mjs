@@ -1,8 +1,12 @@
+import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
 import { RollingSigns } from "../packages/recognition/stream.ts";
 // Compare synthetic tensors to a private PyTorch export. Optional local
 // replay uses only authorized training data. No coordinates are logged.
 import { readFileSync } from "node:fs";
 import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
+const edges = JSON.parse(
+  readFileSync("private/uzsl-boundaries/synthetic.json", "utf8"),
+);
 const fixtures = JSON.parse(
   readFileSync("private/uzsl-variants/phases-synthetic.json", "utf8"),
 );
@@ -81,7 +85,7 @@ try {
     });
     await page.goto(origin);
     await page.evaluate(
-      async ({ load, phases }) => {
+      async ({ load, phases, boundary }) => {
         window.w = new Worker("/uzsl-worker.js");
         window.call = (data) =>
           new Promise((resolve, reject) => {
@@ -92,23 +96,34 @@ try {
             w.onerror = () => reject(Error("worker failed"));
             w.postMessage(data);
           });
-        if (!(await window.call({ load, phases })).ready)
+        if (!(await window.call({ load, phases, boundary })).ready)
           throw Error("model load");
       },
-      { load: policy, phases },
+      { load: policy, phases, boundary },
     );
-    const infer = async (samples, order) =>
+    const infer = async (samples, order, trace) =>
       page.evaluate(
-        ({ input, verify }) =>
+        ({ input, verify, recent }) =>
           window.call({
             samples: input.map((a) => Float32Array.from(a)),
             order: verify ? Float32Array.from(verify) : undefined,
+            trace: recent ? Float32Array.from(recent) : undefined,
           }),
         {
           input: samples.map((a) => Array.from(a)),
           verify: order ? Array.from(order) : null,
+          recent: trace ? Array.from(trace) : null,
         },
       );
+    let startError = 0;
+    for (const fixture of edges) {
+      const { starts } = await infer([fixture.hands], undefined, fixture.hands);
+      assert.equal(starts.length, 24);
+      for (const [i, value] of starts.entries())
+        startError = Math.max(startError, Math.abs(value - fixture.starts[i]));
+    }
+    assert.ok(startError < 1e-4);
+    console.log(boundary.version, { synthetic: edges.length, startError });
     let maxError = 0;
     for (const fixture of fixtures) {
       const { order } = await infer([fixture.hands], fixture.hands);
@@ -139,14 +154,24 @@ try {
         rows.slice(rows.findIndex(visible), rows.findLastIndex(visible) + 1),
       ];
     });
-    const [, a, b] = stimuli.map((x) => x[1]);
+    const [hello, a, b] = stimuli.map((x) => x[1]);
     const forms = stimuli.filter(([label]) => label === "Tanishmoq");
     assert.equal(forms.length, 2);
+    const slow = Array.from(
+      { length: 105 },
+      (_, i) => a[Math.round((i * (a.length - 1)) / 104)],
+    );
     const pair = [...a, ...b];
     const rest = Array(6).fill(empty);
     for (const [name, rows, expected] of [
       ["variant one", forms[0][1], ["Tanishmoq"]],
       ["variant two", forms[1][1], ["Tanishmoq"]],
+      ["triple", [...hello, ...a, ...b], ["Salomlashish", "Rahmat", "Yordam"]],
+      [
+        "long middle",
+        [...hello, ...slow, ...b],
+        ["Salomlashish", "Rahmat", "Yordam"],
+      ],
       ["forward", pair, ["Rahmat", "Yordam"]],
       ["other order", [...b, ...a], ["Yordam", "Rahmat"]],
       [
@@ -157,13 +182,17 @@ try {
       ["reverse", [...a.toReversed(), ...b.toReversed()], []],
       ["repeat", [...a, ...rest, ...a], ["Rahmat", "Rahmat"]],
     ]) {
-      const stream = new RollingSigns(policy, phases.rollingMargin),
+      const stream = new RollingSigns(policy, phases.rollingMargin, boundary),
         words = [];
       for (const [i, row] of [...rows, ...rest].entries()) {
         stream.push(i * 125, row);
         for (let job = stream.next(); job; job = stream.next()) {
-          const { outputs, order } = await infer(job.samples, job.order);
-          const result = job.finish(outputs, order);
+          const { outputs, order, starts } = await infer(
+            job.samples,
+            job.order,
+            job.trace,
+          );
+          const result = job.finish(outputs, order, starts);
           if (result?.title) words.push(result.title);
         }
       }

@@ -134,6 +134,7 @@ export function difference(a: Float32Array, b: Float32Array) {
 }
 
 export type Observation = { time: number; row: Float32Array };
+export const maxSignMs = 16000;
 export type Segment =
   | "ready"
   | "collecting"
@@ -249,8 +250,8 @@ export class IsolatedSigns {
     }
     this.rows.push({ time, row });
     if (
-      time - this.rows[0].time > 12000 ||
-      this.rows.length > this.policy.fps * 12
+      time - this.rows[0].time > maxSignMs ||
+      this.rows.length > (this.policy.fps * maxSignMs) / 1000 + 1
     ) {
       this.rows = [];
       this.locked = true;
@@ -291,7 +292,11 @@ export class IsolatedSigns {
     const review = this.policy.review;
     if (count < review.minFrames || count < rows.length * 0.2) return "short";
     const end = rows[rows.length - 1].time;
-    const reviewOnly = this.hasGap || count < 8 + this.policy.stable - 1;
+    // Extended durations have no independent accuracy calibration.
+    const reviewOnly =
+      this.hasGap ||
+      count < 8 + this.policy.stable - 1 ||
+      end - rows[0].time >= 12000;
     if (reviewOnly && end - rows[0].time < review.minDurationMs) return "short";
     if (!moving(rows)) return "unknown";
     const samples = Array.from({ length: this.policy.stable }, (_, k) =>

@@ -30,7 +30,7 @@ async function injectWorkers(page) {
       reply(data) {
         queueMicrotask(() => this.onmessage?.({ data }));
       }
-      postMessage({ frame, epoch, load, samples, phases, order }) {
+      postMessage({ frame, epoch, load, samples, phases, order, trace }) {
         if (load) {
           state.version = load.version;
           this.labels = load.labels;
@@ -73,6 +73,7 @@ async function injectWorkers(page) {
         }));
         const reply = {
           outputs,
+          starts: trace && Array(24).fill(0),
           order:
             order &&
             this.phaseLabels.map((_, i) =>
@@ -405,20 +406,26 @@ test("rolling review keeps synthetic signs ordered and requires explicit approva
     window.fixture.id = 3;
   });
   await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
+  await page.evaluate(() => {
+    window.fixture.id = 8;
+  });
+  await expect(review).toHaveText(["Rahmat", "Yordam", "Kutmoq"], {
+    timeout: 25000,
+  });
   await expect(draft).toHaveValue("Test");
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
   ).toBe(true);
   await review.first().locator("button").click();
-  await expect(review).toHaveText(["Yordam"]);
+  await expect(review).toHaveText(["Yordam", "Kutmoq"]);
   await page.locator(".stream-review .primary").click();
-  await expect(draft).toHaveValue("Test Yordam");
-  await expect(page.locator(".uz-source li")).toHaveText(["Yordam"]);
+  await expect(draft).toHaveValue("Test Yordam Kutmoq");
+  await expect(page.locator(".uz-source li")).toHaveText(["Yordam", "Kutmoq"]);
   await page.locator(".stream-review .test").first().click();
-  await expect(review).toHaveText(["Yordam"], { timeout: 25000 });
+  await expect(review).toHaveText(["Kutmoq"], { timeout: 25000 });
   await page.locator(".live-controls .primary").click();
   await expect(review).toHaveCount(0);
-  await expect(draft).toHaveValue("Test Yordam");
+  await expect(draft).toHaveValue("Test Yordam Kutmoq");
 });
 
 test("rolling review retains a word once through synthetic framing loss", async ({

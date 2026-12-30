@@ -232,3 +232,83 @@ test("motion checks require valid logits and agreement by a full margin", () => 
     );
   }
 });
+
+import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
+
+test("a learned cut rechecks the previous end once, without bypassing evidence", () => {
+  for (const [score, valid] of [
+    [0.99, true],
+    [0.99, false],
+    [0.6, false],
+  ]) {
+    const stream = new RollingSigns(model, phases.rollingMargin, boundary);
+    for (let i = 0; i < 16; i++) stream.push(i * 125, hand(i));
+    const scan = stream.next();
+    assert.equal(scan.trace.length, 24 * 86);
+    assert.ok(scan.trace.slice(0, 8 * 86).every((x) => !x));
+    assert.equal(scan.trace[8 * 86], hand(0)[0]);
+    const starts = Array(24).fill(0);
+    starts[19] = score;
+    starts[23] = 1; // insufficient future evidence
+    assert.equal(
+      scan.finish(
+        scan.samples.map(() => output(0)),
+        undefined,
+        starts,
+      ).title,
+      undefined,
+    );
+    const cut = stream.next();
+    if (score < boundary.endThreshold) {
+      assert.equal(cut, undefined);
+      continue;
+    }
+    assert.equal(cut.trace, undefined);
+    assert.equal(cut.samples[0].at(-86), hand(10)[0]);
+    cut.finish(cut.samples.map(() => output(2)));
+    const verify = stream.next();
+    assert.equal(verify.samples.length, 2);
+    const result = verify.finish([output(2), output(2)], order(valid ? 2 : 3));
+    assert.equal(result.title, valid ? "Rahmat" : undefined);
+    assert.equal(stream.next(), undefined);
+  }
+});
+test("invalid onset replies fail closed and a reset drops a pending cut", () => {
+  for (const bad of [
+    undefined,
+    [],
+    Array(24).fill(NaN),
+    Array(24).fill(1.1),
+    Array(24).fill(-0.1),
+  ]) {
+    const stream = new RollingSigns(model, phases.rollingMargin, boundary);
+    for (let i = 0; i < 16; i++) stream.push(i * 125, hand(i));
+    const scan = stream.next();
+    assert.throws(
+      () =>
+        scan.finish(
+          scan.samples.map(() => output(2)),
+          undefined,
+          bad,
+        ),
+      /Invalid onset/,
+    );
+  }
+  const stream = new RollingSigns(model, phases.rollingMargin, boundary);
+  for (let i = 0; i < 16; i++) stream.push(i * 125, hand(i));
+  const scan = stream.next();
+  scan.finish(
+    scan.samples.map(() => output(0)),
+    undefined,
+    Array(24).fill(1),
+  );
+  stream.interrupt();
+  assert.equal(stream.next(), undefined);
+});
+test("three changes spread over repeated frames cannot identify a rolling sign", () => {
+  const stream = new RollingSigns(model, phases.rollingMargin, boundary);
+  for (let i = 0; i < 16; i++) {
+    stream.push(i * 125, hand(Math.floor(i / 4)));
+    assert.equal(stream.next(), undefined);
+  }
+});

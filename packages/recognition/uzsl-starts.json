@@ -1,0 +1,22 @@
+{
+  "version": "uzsl-starts-v1",
+  "status": "experimental",
+  "source": "SHAROIT PLYUS, https://imo-ishora.uz/dictionary",
+  "input": "hands",
+  "output": "starts",
+  "shape": [
+    1,
+    24,
+    2,
+    43
+  ],
+  "fps": 8,
+  "sampling": "24 consecutive visible hand rows, left padded with zero rows",
+  "order": "Wrist x increasing, single hand first. Each slot has 21 xy and a presence bit, missing slots zero",
+  "normalization": "Both input modes. Wrist, tips and masked deltas",
+  "threshold": 0.55,
+  "endThreshold": 0.9,
+  "lookahead": 4,
+  "opset": 17,
+  "sha256": "7147bc59014af1fba1ec8310b8f746c08aa8e782ee3d2ce057fad46f267d0a2d"
+}

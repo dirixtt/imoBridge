@@ -63,3 +63,21 @@ Both modes now check pauses between model samples. On generated 10–15 FPS sequ
 ## 2026-12-29 • Paired prototypes and phase training
 
 Fitted the two Tanishmoq prototypes for both classifiers and trained the shared verifier for 100 extra steps with partial reordered windows. The [training replay](uzsl-variants.md) recovered both previously missed rolling examples in each mode. Hand-only rolling triggers rose from four to five after swapping the halves of a movement. All 14 offline browser cases passed and the maximum synthetic output difference from PyTorch was below 0.000004. Both builds, lint, type checking, 63 JS tests, three Python tests and 28 browser tests passed. See [CPU timings](camera-performance.md) for the eight synthetic 480p runs. Removed all 35 temporary arrays and transient media. Next, collect consented signer-disjoint sequences including Tanishmoq, visually similar negatives and natural transitions.
+
+## 2026-12-30 • Long gestures and two or three consecutive signs
+
+Trained [StartNet for rolling review](uzsl-stream.md) and expanded both recognition buffers to 16 seconds. Isolated gestures from 12 seconds onward always need manual review. For 22 artificial triples with changing speed, exact sequences increased from 18 to 20 with hands and from 20 to 22 with body references. Both models returned the intended titles on all 22 artificially stretched 14-second isolated examples. The old time limit rejected them all. These tests reuse training clips. Real transitions, new signers and a phone camera still need evaluation.
+
+Compared the previous and updated hosted builds in Chromium 156 on two logical CPUs. Ran old, new, new, old for 12 seconds each after warmup, with two generated moving hands and real MediaPipe and ONNX workers in rolling mode. The table averages the two individual results per version. CPU percentages are relative to one logical core. Timing cells give the mean of each run's median and p95 in milliseconds.
+
+| Synthetic 640 × 480 source | Previous | Updated |
+| --- | ---: | ---: |
+| Received FPS | 23.58 | 23.75 |
+| Preview FPS | 23.62 | 23.71 |
+| Completed hand analyses per second | 9.25 | 9.42 |
+| Vision worker ms | 103.9 / 136.6 | 104.7 / 133.8 |
+| Live recognition worker request ms | 8.0 / 24.6 | 10.1 / 28.0 |
+| Chromium CPU | 130.5% | 131% |
+| Gaps beyond the tracking limit | 0 | 0 |
+
+The 1 FPS report did not reproduce. Vision still dominates. These runs are below the 10–15 analysis FPS target and do not establish a speedup. Worker time excludes user motion, release and end-to-text delay. The measurements support keeping inference on-device. Reproduce with two local static builds and set `BENCH_URL` per build, `ROLLING=1 MOVE_PALM=1 PALM_FIXTURE=2 BENCH_MS=12000` for `npm run bench:vision`.

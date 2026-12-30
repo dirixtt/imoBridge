@@ -13,7 +13,19 @@ const context = JSON.parse(
 const phases = JSON.parse(
   await readFile("packages/recognition/uzsl-phases.json", "utf8"),
 );
+const boundaries = JSON.parse(
+  await readFile("packages/recognition/uzsl-starts.json", "utf8"),
+);
 if (
+  boundaries.output !== "starts" ||
+  JSON.stringify(boundaries.shape) !== JSON.stringify(baseline.shape) ||
+  boundaries.fps !== baseline.fps ||
+  !(boundaries.threshold > 0 && boundaries.threshold <= 1) ||
+  !(
+    boundaries.endThreshold > boundaries.threshold &&
+    boundaries.endThreshold <= 1
+  ) ||
+  boundaries.lookahead !== 4 ||
   phases.labels.length !== 24 ||
   JSON.stringify(phases.labels) !==
     JSON.stringify([...baseline.labels, "reversed", "reordered", "fragment"]) ||
@@ -40,6 +52,11 @@ for (const asset of [
   );
 }
 for (const [sha256, release, training] of [
+  [
+    boundaries.sha256,
+    "release/uzsl-starts.bin",
+    "private/uzsl-boundaries/starts.onnx",
+  ],
   [
     phases.sha256,
     "release/uzsl-phases.bin",

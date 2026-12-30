@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 const policy = JSON.parse(
   readFileSync("packages/recognition/uzsl-model.json", "utf8"),
 );
+const boundary = JSON.parse(
+  readFileSync("packages/recognition/uzsl-starts.json", "utf8"),
+);
 const phases = JSON.parse(
   readFileSync("packages/recognition/uzsl-phases.json", "utf8"),
 );
@@ -28,24 +31,30 @@ test("real UzSL worker and WASM accept the pinned model and handle a synthetic b
 }) => {
   await page.goto("/");
   const result = await page.evaluate(
-    async ({ contract, phases }) => {
+    async ({ contract, phases, boundary }) => {
       const w = new Worker("/uzsl-worker.js");
       return new Promise((resolve, reject) => {
         w.onerror = () => reject(Error("worker failed"));
         w.onmessage = ({ data }) => {
           if (data.ready) {
             const blank = new Float32Array(24 * 86);
-            w.postMessage({ samples: [blank], order: blank }, [blank.buffer]);
+            w.postMessage({ samples: [blank], order: blank, trace: blank }, [
+              blank.buffer,
+            ]);
           } else {
             w.terminate();
             resolve(data);
           }
         };
-        w.postMessage({ load: contract, phases });
+        w.postMessage({ load: contract, phases, boundary });
       });
     },
-    { contract: policy, phases },
+    { contract: policy, phases, boundary },
   );
+  expect(result.starts).toHaveLength(24);
+  expect(
+    result.starts.every((x) => Number.isFinite(x) && x >= 0 && x <= 1),
+  ).toBe(true);
   expect(result.order).toHaveLength(24);
   expect(result.order.every(Number.isFinite)).toBe(true);
   expect(result.outputs[0].logits).toHaveLength(21);
@@ -79,5 +88,27 @@ test("a mismatched phase model cannot silently bypass the motion check", async (
   const draft = page.locator(".entry textarea");
   await draft.fill("Sinov");
   await expect(draft).toHaveValue("Sinov");
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("a mismatched boundary model blocks rolling review only", async ({
+  page,
+}) => {
+  await page.route("**/uzsl/" + boundary.sha256 + ".onnx", (route) =>
+    route.fulfill({ body: "wrong version" }),
+  );
+  await page.goto("/");
+  const toggle = page.locator(".stream-control input");
+  await toggle.check();
+  await page.locator(".intro button").click();
+  await expect(page.locator('[data-phase="failure"]')).toBeVisible({
+    timeout: 60000,
+  });
+  await page.locator(".live-controls .secondary").click();
+  await toggle.uncheck();
+  await page.locator(".intro button").click();
+  await expect(page.locator('[data-phase="ready"]')).toBeVisible({
+    timeout: 60000,
+  });
   await page.locator(".live-controls .secondary").click();
 });
