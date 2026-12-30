@@ -1,6 +1,6 @@
 # UzSL paired prototypes and motion order · 2026-12-29
 
-The vocabulary remains 20 dictionary titles. The new hand classifier is uzsl-v3, the optional face and shoulders classifier is uzsl-context-v2 and the shared motion verifier is uzsl-phases-v2. Recognition still runs in the browser. Rolling suggestions require confirmation. No speech or camera data is sent for recognition.
+The vocabulary remains 20 dictionary titles. The original hand classifier is uzsl-v3, the optional face and shoulders classifier is uzsl-context-v2 and the shared motion verifier is uzsl-phases-v2. Recognition still runs in the browser. Rolling suggestions require confirmation. No speech or camera data is sent for recognition.
 
 ## Why Tanishmoq disappeared
 
@@ -39,7 +39,7 @@ The rolling hand model proposed one extra title after swapping the two halves. T
 Use the [context extraction protocol](uzsl-context.md), an empty temporary PRIVATE_TRACKS directory and the approved 35-source inventory. The original frozen hand and context exports must match the two parent hashes in train_variants.py. Keep all models, synthetic fixtures, arrays and recordings outside Git.
 
 1. Run the CPU checks with `.venv/bin/python ai/test_phase_training.py`.
-2. Run `.venv/bin/python ai/train_variants.py` and `.venv/bin/python ai/train_phases.py`. Inspect the contracts in private/uzsl-variants before updating the pinned files. Run `npm run assets`.
+2. Run `.venv/bin/python ai/train_variants.py` and `.venv/bin/python ai/train_phases.py`. Inspect the contracts in private/uzsl-variants. The current release uses [batched graphs](uzsl-stream.md) for both classifiers. Run `.venv/bin/python ai/export_batch.py` on the exact original exports, compare the new contracts under private/uzsl-batch with the pinned files and run `npm run assets`.
 3. Run the synthetic checks with `node tests/uzsl-parity.mjs`, `node tests/context-parity.mjs` and `node tests/phase-parity.mjs`. Set CHROMIUM_PATH as needed.
 4. With PRIVATE_DIAGNOSTIC=1 run `node tests/phase-diagnostics.mjs` for aggregate counts and `node tests/phase-parity.mjs` for the offline browser checks. For the before run use the same diagnostic harness and the original contracts, with the original shared margin in both modes.
-5. Remove only this experiment's temporary captures and arrays. The hosted release requires three pinned ONNX files, 511,327 bytes in total. The hand and context classifiers are alternatives. Only the selected classifier and the shared verifier load together.
+5. Remove only this experiment's temporary captures and arrays. The hosted release requires four pinned ONNX files, 550,561 bytes in total. The hand and context classifiers are alternatives. The selected classifier loads with the shared verifier. Rolling review also loads the start detector.

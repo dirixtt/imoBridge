@@ -17,6 +17,9 @@ const boundaries = JSON.parse(
   await readFile("packages/recognition/uzsl-starts.json", "utf8"),
 );
 if (
+  [baseline, context].some(
+    (p) => p.batchAxis !== 0 || p.maxBatch !== 16 || p.labels.length !== 21,
+  ) ||
   boundaries.output !== "starts" ||
   JSON.stringify(boundaries.shape) !== JSON.stringify(baseline.shape) ||
   boundaries.fps !== baseline.fps ||
@@ -62,11 +65,11 @@ for (const [sha256, release, training] of [
     "release/uzsl-phases.bin",
     "private/uzsl-variants/phase.onnx",
   ],
-  [baseline.sha256, "release/uzsl-v3.bin", "private/uzsl-variants/model.onnx"],
+  [baseline.sha256, "release/uzsl-v3.bin", "private/uzsl-batch/model.onnx"],
   [
     context.sha256,
     "release/uzsl-context.bin",
-    "private/uzsl-variants/context.onnx",
+    "private/uzsl-batch/context.onnx",
   ],
 ]) {
   if (!/^[a-f0-9]{64}$/.test(sha256))

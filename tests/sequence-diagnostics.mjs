@@ -1,8 +1,8 @@
+import { glide } from "./transition-fixture.mjs";
 import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
 // Training replay only. Construct artificial joins in memory, never upload
 // examples, and count success only for a complete ordered list with no extras.
 import * as ort from "onnxruntime-web";
-import { createHash } from "node:crypto";
 import { load, pack, records } from "./private-tracks.mjs";
 import { RollingSigns } from "../packages/recognition/stream.ts";
 import { IsolatedSigns, resolveTitle } from "../packages/recognition/live.ts";
@@ -56,6 +56,39 @@ function* suites(clips) {
     yield ["pairs", pair, pair.flatMap((x) => x.rows)];
     yield ["triples", triple, triple.flatMap((x) => x.rows)];
     yield ["transitions", triple, timed.reduce(join)];
+    const trimmed = triple.map(({ rows }) => {
+      const edge = Math.max(1, Math.floor(rows.length / 10));
+      return rows.slice(edge, -edge);
+    });
+    const [x, y, z] = trimmed;
+    yield ["glidePair", pair, glide(x, y, 2 + (i % 6))];
+    yield ["glideTriple", triple, glide(glide(x, y, 3), z, 6)];
+    yield [
+      "blinkTriple",
+      triple,
+      glide(glide(timed[0], timed[1], 6, true), timed[2], 4, true),
+    ];
+    const hold = [...x, x.at(-1), x.at(-1)];
+    yield ["holdTriple", triple, glide(glide(hold, y, 4), [z[0], ...z], 3)];
+    // Different neighbours for stress tests. Keep all three titles distinct.
+    const others = good.filter((r) => r.label !== a.label);
+    const next = others[(i + 3) % others.length];
+    const remaining = others.filter((r) => r.label !== next.label);
+    const last = remaining[(i + 11) % remaining.length];
+    const flow = [a, next, last].map(({ rows }, j) =>
+      retime(
+        rows.slice(2, -2),
+        Math.max(10, Math.round(rows.length * [0.85, 0.76, 1.12][j])),
+      ),
+    );
+    const path = glide(glide(flow[0], flow[1], 5), flow[2], 3);
+    yield [
+      "phoneTriple",
+      [a, next, last],
+      retime(path, Math.round((path.length * 10) / 8)),
+      100,
+    ];
+    yield ["reverseMiddle", [a, c], glide(glide(x, y.toReversed(), 4), z, 3)];
     const long = retime(a.rows, 113);
     yield ["longStream", [a], long];
     yield ["longIsolated", [a], long];
@@ -68,6 +101,7 @@ function* suites(clips) {
   for (const [i, x] of other.entries()) {
     const a = good[i],
       b = good[i + 5];
+    yield ["glideUnknown", [a, b], glide(glide(a.rows, x.rows, 4), b.rows, 5)];
     yield ["unknownMiddle", [a, b], [...a.rows, ...x.rows, ...b.rows]];
     yield [
       "unknownPair",
@@ -80,31 +114,33 @@ const starts = await load(boundary.sha256);
 const verifier = await load(phases.sha256);
 for (const policy of [baseline, context]) {
   const model = await load(policy.sha256);
-  const cache = new Map();
-  async function infer(net, f) {
-    const key =
-      (net === model ? "m" : "v") +
-      createHash("sha256").update(f).digest("base64");
-    if (!cache.has(key)) {
-      const out = await net.run({ hands: tensor(f) });
-      cache.set(
-        key,
-        net === model
-          ? {
-              logits: Array.from(out.logits.data),
-              similarity: Array.from(out.similarity.data),
-            }
-          : Array.from(out.order.data),
-      );
-    }
-    return cache.get(key);
+  // Mirror one worker request at a time, including the ordered batch.
+  async function classify(samples) {
+    const n = samples.length;
+    if (!n || n > policy.maxBatch) throw Error("Window count outside contract");
+    const data = new Float32Array(n * 24 * 86);
+    samples.forEach((s, i) => data.set(s, i * 24 * 86));
+    const hands = new ort.Tensor("float32", data, [n, 24, 2, 43]);
+    const { logits, similarity } = await model.run({ hands });
+    const classes = policy.labels.length;
+    const part = (t, i) =>
+      Array.from(t.data.subarray(i * classes, (i + 1) * classes));
+    return samples.map((_, i) => ({
+      logits: part(logits, i),
+      similarity: part(similarity, i),
+    }));
+  }
+  async function verify(sample) {
+    return Array.from(
+      (await verifier.run({ hands: tensor(sample) })).order.data,
+    );
   }
   const clips = records.map(([label, hands, refs]) => ({
     label,
     rows: pack(policy, hands, refs),
   }));
   const report = {};
-  for (const [name, expected, rows] of suites(clips)) {
+  for (const [name, expected, rows, stepMs = 125] of suites(clips)) {
     const sequence = expected.map((x) => x.label);
     const isolated = name === "longIsolated";
     const stream = isolated
@@ -112,19 +148,17 @@ for (const policy of [baseline, context]) {
       : new RollingSigns(policy, phases.rollingMargin, boundary);
     const found = [];
     for (const [i, row] of [...rows, ...rest].entries()) {
-      const step = stream.push(i * 125, row);
+      const step = stream.push(i * stepMs, row);
       if (isolated) {
         if (!step || typeof step === "string") continue;
-        const votes = await Promise.all(
-          step.samples.map((f) => infer(model, f)),
-        );
+        const votes = await classify(step.samples);
         const match = resolveTitle(votes, policy, step.reviewOnly);
         if (!match) continue;
         const word = match.word ?? match.suggestion;
         if (
           !motionIssue(
             policy.labels.indexOf(word),
-            await infer(verifier, step.samples[0]),
+            await verify(step.samples[0]),
             policy.labels.length,
             phases.margin,
           )
@@ -133,9 +167,7 @@ for (const policy of [baseline, context]) {
         continue;
       }
       for (let job = stream.next(); job; job = stream.next()) {
-        const votes = await Promise.all(
-          job.samples.map((f) => infer(model, f)),
-        );
+        const votes = await classify(job.samples);
         const onset = job.trace
           ? Array.from(
               (await starts.run({ hands: tensor(job.trace) })).starts.data,
@@ -143,7 +175,7 @@ for (const policy of [baseline, context]) {
           : undefined;
         const result = job.finish(
           votes,
-          job.order ? await infer(verifier, job.order) : undefined,
+          job.order ? await verify(job.order) : undefined,
           onset,
         );
         if (result?.title) found.push(result.title);

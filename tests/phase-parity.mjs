@@ -1,3 +1,4 @@
+import { glide } from "./transition-fixture.mjs";
 import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
 import { RollingSigns } from "../packages/recognition/stream.ts";
 // Compare synthetic tensors to a private PyTorch export. Optional local
@@ -167,6 +168,11 @@ try {
       ["variant one", forms[0][1], ["Tanishmoq"]],
       ["variant two", forms[1][1], ["Tanishmoq"]],
       ["triple", [...hello, ...a, ...b], ["Salomlashish", "Rahmat", "Yordam"]],
+      [
+        "curved transitions",
+        glide(glide(hello.slice(2, -2), a.slice(2, -2), 4), b.slice(2, -2), 6),
+        ["Salomlashish", "Rahmat", "Yordam"],
+      ],
       [
         "long middle",
         [...hello, ...slow, ...b],

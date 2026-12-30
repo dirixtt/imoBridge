@@ -1,6 +1,6 @@
-# Rolling sign review · stream-v5
+# Rolling sign review · stream-v6
 
-Version 5 adds an optional learned transition detector to rolling review and allows a 16-second prefix. Version 4 checks the start and end of hand absence on each tracker reply. It retains the 8 Hz model input. The [current verifier](uzsl-variants.md) applies a stricter margin when searching multiple intervals. Version 3 added [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
+Version 6 searches around the learned start and batches candidate windows. Version 5 adds an optional learned transition detector to rolling review and allows a 16-second prefix. Version 4 checks the start and end of hand absence on each tracker reply. It retains the 8 Hz model input. The [current verifier](uzsl-variants.md) applies a stricter margin when searching multiple intervals. Version 3 added [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
 
 This opt-in experiment spots sequences of isolated dictionary titles. It works locally with the existing 20-title hands or face/shoulder model. The two classifiers share the updated motion verifier. Personal shortcuts remain independent.
 
@@ -127,3 +127,42 @@ Run `node --test tests/neutral.test.mjs tests/live.test.mjs tests/stream.test.mj
 | One segment when a brief hand return interrupts the pause | 146 → 180 | 146 → 180 |
 
 The real ONNX classifiers and phase verifier also replayed three authorized SHAROIT PLYUS training examples (Salomlashish, Rahmat and Yordam) in network-isolated Chromium. Repeating each with five generated empty observations at 100 ms intervals yielded the correct title twice in both modes and both models before and after the change. The rolling checks for forward and swapped word order, double speed, reversal and deliberate repeat also passed at both revisions. These fitted examples show no change and cannot establish accuracy on unseen signers. All three temporary track arrays and transient media from this replay were removed.
+
+## 2026-12-30 · Transitions between different signs
+
+A short connecting motion can fall inside an otherwise strong second or third interval. Stream-v6 checks up to two observations on either side of the learned start after the first accepted sign. At the nominal sampling rate these offsets are ±250 ms. It merges identical starts. All spans still need four changes, one second of motion history and eight observations.
+
+If the title and three endings agree but the phase check reports a sequence mismatch, the recognizer may try one other interval for **the same title at the same endpoint**. The next start must be at least 250 ms away, within 0.02 of the best combined score and ahead of competing titles by at least 0.012. Endpoint support must apply to that interval too. The second interval needs its own three endings and full motion check. A direction veto, conflicting titles, insufficient similarity or a repeated word cannot trigger this retry. Reset, loss of tracking and stale results invalidate pending work.
+
+### Local CPU execution
+
+The two frozen word classifiers use a variable leading dimension on hands, logits and similarity. The single-window shape remains [1, 24, 2, 43]. Each request has 1–16 independent windows with 21 scores and similarities per window in the original order. The gate currently needs at most 14. The browser packs the current endpoint only, with no waiting for another camera frame. Order and onset verification still operate on a single interval. No labels, thresholds, learned parameters or speech controls changed.
+
+To reproduce the release from the approved single-window exports in private/uzsl-variants, run `.venv/bin/python ai/export_batch.py`. This checks both parent hashes, changes only ONNX input and output metadata and writes the converted artifacts and contracts under private/uzsl-batch. Compare both contracts against packages/recognition before running `npm run assets`. Do not commit weights. Existing Git builds can retrieve the approved content-addressed binaries from production. A different training run requires its own graph and release review.
+
+Run `npm run test:browser -- -g "real UzSL worker"` after building. Both models must preserve ordered outputs and reject an empty batch, a malformed window or more than 16 windows. For the fixed workload use `ROLLING=1 PALM_FIXTURE=2 MOVE_PALM=1 npm run bench:vision` on localhost. The browser reports three endings with order and ten candidates with onset separately. These are synthetic worker round trips. Neither measures the user's signing time or time from the end of a gesture to text.
+
+### Transition replay
+
+Use the authorized private inventory and an empty temporary directory as described in [the extraction protocol](uzsl-context.md). With PRIVATE_DIAGNOSTIC=1 and PRIVATE_TRACKS set, run `node tests/sequence-diagnostics.mjs`. For the reference run, use the same new suites with the c21e503 recognizer, its original graphs and serial window inference. The updated run sends one batch per endpoint. The earlier scratch harness using concurrent calls to a single WASM session was discarded after a runtime error. No concurrent inference is needed in production.
+
+All 35 dictionary sources were used for fitting. The 22 target clips cover 20 titles. The other 13 are distractors. These are engineering regressions on reused source material, including cases used to choose the search strategy. No natural continuous recording or independent signer test was available. Counts are exact ordered lists without extra titles. Each row has 22 trials per classifier.
+
+| Generated sequence | Hands before → after | Face and shoulders before → after |
+| --- | ---: | ---: |
+| Pair, direct join | 22 → 22 | 21 → 22 |
+| Triple, direct join | 22 → 22 | 21 → 22 |
+| Triple, different speeds | 20 → 21 | 22 → 22 |
+| Pair, curved transition | 21 → 22 | 22 → 22 |
+| Triple, curved transitions | 20 → 21 | 22 → 22 |
+| Triple, one missing frame per transition | 21 → 21 | 22 → 22 |
+| Triple, short holds | 21 → 21 | 22 → 22 |
+| Triple, different neighbours and simulated 10 Hz input | 18 → 18 | 18 → 19 |
+| Triple, 13-second middle sign | 21 → 22 | 21 → 21 |
+| Complete linked sequences | 186 → 190 of 198 | 191 → 194 of 198 |
+
+Every remaining failure in those nine groups was an omission. Both releases also passed 22/22 long single signs in both modes and produced no titles in 13 unknown pairs. With an unknown sign between two valid words, hands retained both titles in 12/13 direct and 12/13 curved trials, context in 13/13 and 11/13 respectively. Reversing the middle movement produced an unexpected result in 1/22 trials per classifier in both releases. Hands retained exactly the two valid words in 19/22 trials and context in 20/22. Reordered parts of an individual sign can still trigger a match. A separate isolated-source replay used the same 35 sources and reproduced the previous phase diagnostic counts.
+
+Next, evaluate continuous two- and three-sign phrases with consented signers separated before augmentation. Include delayed handovers, reversals and distractors, and measure both false insertions per minute and end-to-suggestion time from human-marked boundaries.
+
+A network-isolated Chromium replay also recovered Salomlashish → Rahmat → Yordam using the generated curved transitions in both input modes. With the approved private inventory, use `node tests/phase-parity.mjs` to reproduce the worker check. The largest absolute differences from the Python synthetic outputs were below 0.000004 for the classifiers and motion verifier and below 0.00000008 for the onset detector. All 35 temporary track arrays and the temporary video copies were removed after the checks.

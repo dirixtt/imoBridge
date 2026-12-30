@@ -312,3 +312,102 @@ test("three changes spread over repeated frames cannot identify a rolling sign",
     assert.equal(stream.next(), undefined);
   }
 });
+
+// Synthetic poses and model replies. Two starts for the same second word
+// agree on the class but disagree on whether the transition belongs to it.
+function linkedSign(second = () => output(3)) {
+  const stream = new RollingSigns(model, phases.rollingMargin, boundary);
+  let next = 0;
+  function scan(until, predict) {
+    while (next <= until) {
+      stream.push(next * 125, hand(next));
+      next++;
+    }
+    const job = stream.next();
+    assert.ok(job.trace);
+    assert.ok(job.samples.length <= model.maxBatch);
+    return job.finish(
+      job.samples.map((_, i) => predict(i)),
+      undefined,
+      Array(24).fill(0),
+    );
+  }
+  scan(8, () => output(2));
+  scan(10, () => output(2));
+  const first = stream.next();
+  assert.equal(first.finish([output(2), output(2)], order(2)).title, "Rahmat");
+  scan(26, second);
+  scan(28, second);
+  return stream;
+}
+
+test("a linked sign can move its start once, with independent ending and phase checks", () => {
+  for (const outcome of ["accept", "phase", "disagree", "pause"]) {
+    const stream = linkedSign();
+    const first = stream.next();
+    const votes = [output(3), output(3)];
+    assert.equal(first.finish(votes, order(4)), null);
+    const retry = stream.next();
+    assert.equal(stream.next(), undefined);
+    assert.equal(retry.samples.length, 2);
+    assert.notDeepEqual(retry.order, first.order);
+    assert.deepEqual(retry.order.slice(-86), first.order.slice(-86));
+    if (outcome === "pause") stream.interrupt();
+    const result = retry.finish(
+      outcome === "disagree" ? [output(3), output(4)] : votes,
+      order(outcome === "phase" ? 4 : 3),
+    );
+    assert.equal(result?.title, outcome === "accept" ? "Yordam" : undefined);
+    assert.equal(stream.next(), undefined);
+  }
+});
+
+test("no boundary retry after a reversal, a weak alternative or a competing title", () => {
+  for (const [predict, veto] of [
+    [() => output(3), model.labels.length],
+    [(i) => output(3, i ? 0.95 : 1), 4],
+    [(i) => output(i ? 4 : 3, i ? 0.96 : 1), 4],
+  ]) {
+    const stream = linkedSign(predict);
+    const result = stream.next().finish([output(3), output(3)], order(veto));
+    assert.equal(
+      result.issue,
+      veto === model.labels.length ? "direction" : "sequence",
+    );
+    assert.equal(stream.next(), undefined);
+  }
+});
+
+test("a learned onset offers neighbouring starts only after a confirmed sign", () => {
+  const stream = new RollingSigns(model, phases.rollingMargin, boundary);
+  // Make every wrist distinct so the first sample identifies its position.
+  function push(a, b) {
+    for (let i = a; i <= b; i++) {
+      const row = hand(i);
+      row[0] = i / 64;
+      stream.push(i * 125, row);
+    }
+  }
+  function vote(id, start) {
+    const scan = stream.next();
+    const starts = Array(24).fill(0);
+    if (start !== undefined) starts[start] = 0.75;
+    scan.finish(
+      scan.samples.map(() => output(id)),
+      undefined,
+      starts,
+    );
+  }
+  push(0, 8);
+  vote(2);
+  push(9, 10);
+  vote(2);
+  stream.next().finish([output(2), output(2)], order(2));
+  push(11, 26);
+  vote(0, 11); // 24-row trace begins on observation 3, so onset is 14
+  push(27, 28);
+  const starts = stream.next().samples.map((s) => s[0] * 64);
+  assert.ok([12, 14, 16].every((i) => starts.includes(i)));
+  assert.equal(starts.length, new Set(starts).size);
+  assert.ok(starts.length <= model.maxBatch);
+});

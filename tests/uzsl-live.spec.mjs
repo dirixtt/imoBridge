@@ -112,3 +112,69 @@ test("a mismatched boundary model blocks rolling review only", async ({
   });
   await page.locator(".live-controls .secondary").click();
 });
+
+test("real UzSL worker preserves window order in synthetic batches and rejects malformed input", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("/");
+  const context = JSON.parse(
+    readFileSync("packages/recognition/uzsl-context.json", "utf8"),
+  );
+  for (const contract of [policy, context]) {
+    const checks = await page.evaluate(async (load) => {
+      const w = new Worker("/uzsl-worker.js");
+      const call = (data) =>
+        new Promise((resolve, reject) => {
+          w.onmessage = (event) => resolve(event.data);
+          w.onerror = () => reject(Error("worker failed"));
+          w.postMessage(data);
+        });
+      try {
+        if (!(await call({ load })).ready) throw Error("model load");
+        const samples = Array.from({ length: load.maxBatch }, (_, i) =>
+          Float32Array.from({ length: 24 * 86 }, (_, j) =>
+            j % 43 === 42 ? 1 : 0.4 + 0.2 * Math.sin(((i + 2) * j) / 2000),
+          ),
+        );
+        const singles = [];
+        for (const sample of samples)
+          singles.push((await call({ samples: [sample] })).outputs[0]);
+        let error = 0;
+        for (const n of [2, 3, 8, load.maxBatch]) {
+          const { outputs } = await call({ samples: samples.slice(0, n) });
+          if (outputs.length !== n) throw Error("output count");
+          for (const [i, values] of outputs.entries()) {
+            for (const key of ["logits", "similarity"]) {
+              if (values[key].length !== load.labels.length)
+                throw Error("class count");
+              values[key].forEach((v, j) => {
+                error = Math.max(error, Math.abs(v - singles[i][key][j]));
+              });
+            }
+          }
+        }
+        const rejected = [];
+        for (const invalid of [
+          [],
+          [...samples, samples[0]],
+          [samples[0], new Float32Array(86)],
+        ]) {
+          rejected.push((await call({ samples: invalid })).failed);
+        }
+        return {
+          error,
+          rejected,
+          distinct: singles[0].logits.some(
+            (v, j) => v !== singles[1].logits[j],
+          ),
+        };
+      } finally {
+        w.terminate();
+      }
+    }, contract);
+    expect(checks.distinct).toBe(true);
+    expect(checks.error).toBeLessThan(1e-5);
+    expect(checks.rejected).toEqual([true, true, true]);
+  }
+});

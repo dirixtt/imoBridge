@@ -12,8 +12,8 @@ import {
 import { motionIssue, type MotionIssue } from "./phases.ts";
 import { pilotWidth } from "./pilot.ts";
 
-// stream-v5 uses the same 8 Hz clock and three endings as time-v3.
-// Search once per window, then verify only the best plausible interval.
+// stream-v6 keeps the 8 Hz clock and three endings. A transition may
+// leave two plausible starts for the same sign at one endpoint.
 const spans = [1375, 1875, 2375, 2875, 3875, 4875, 5875, 7875, 9875];
 type Scan = {
   windows: Observation[][];
@@ -28,12 +28,13 @@ type Hit = {
   scores: Candidate[];
   index: number;
 };
-type Check = {
+type Interval = {
   hit: Hit;
   first: Output;
   end: number;
   window: Observation[];
 };
+type Check = Interval & { alternate?: Interval };
 type Event = { scores: Candidate[]; title?: string; issue?: MotionIssue };
 type StartPolicy = {
   threshold: number;
@@ -210,7 +211,14 @@ export class RollingSigns {
           at = i;
         }
       }
-      if (at >= 0) starts.add(at);
+      // The onset can mark part of the connecting movement. Cover a
+      // quarter second on either side on the model clock. Keep the Set
+      // deduplicated and apply the same length and motion tests below.
+      if (at >= 0) {
+        for (const i of [at - 2, at, at + 2]) {
+          if (i > 0 && i <= clip.length - 8) starts.add(i);
+        }
+      }
     }
     // The first row of a window cannot count motion from outside it.
     // Three changes in a short, mostly held fragment can look like a whole
@@ -355,12 +363,26 @@ export class RollingSigns {
       end - previous.end <= 750 &&
       end - previous.end >= 120 &&
       previous.end > best.start;
-    const candidate = {
-      hit: best,
+    const interval = (hit: Hit): Interval => ({
+      hit,
       end,
-      first: outputs[best.index],
-      window: windows[best.index],
-    };
+      first: outputs[hit.index],
+      window: windows[hit.index],
+    });
+    const candidate: Check = interval(best);
+    if (this.lastId > 0 && this.onset) {
+      // A runner-up must independently beat any competing title. Never
+      // change the proposed word or reuse endpoint support outside its span.
+      const alternate = eligible.find(
+        (h) =>
+          h.id === best.id &&
+          Math.abs(h.start - best.start) >= 250 &&
+          best.quality - h.quality <= 0.02 &&
+          (!conflict || h.quality - conflict.quality >= 0.012) &&
+          (terminal || (previous && previous.end > h.start)),
+      );
+      if (alternate) candidate.alternate = interval(alternate);
+    }
     if (!supported && !terminal) {
       if (end === this.rows.at(-1)?.time) this.atEnd = candidate;
       return { scores: best.scores };
@@ -370,10 +392,10 @@ export class RollingSigns {
   }
 
   private verify(
-    { hit, end, first }: Check,
+    { hit, end, first, alternate }: Check,
     tail: Output[],
     order?: number[],
-  ): Event {
+  ): Event | null {
     const views = [first, ...tail];
     const scores = rankTitles(views, this.policy);
     const result = resolveTitle(views, this.policy, true);
@@ -389,6 +411,12 @@ export class RollingSigns {
       this.policy.labels.length,
       this.margin,
     );
+    // Only a phase mismatch can trigger one new verification. The new
+    // interval must pass all three endings and its own motion check.
+    if (issue === "sequence" && alternate) {
+      this.check = alternate;
+      return null;
+    }
     if (issue) return { scores, issue };
     this.atEnd = undefined;
     this.consumed = end;

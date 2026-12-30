@@ -85,3 +85,11 @@ The 1 FPS report did not reproduce. Vision still dominates. These runs are below
 ## 2026-12-30 • Camera startup and pose processing
 
 The [camera experiment](camera-performance.md) reproduced 1 FPS in a constrained two-core run with body references enabled. A stale first-frame result could block the first sign until release. Corrected that startup path, kept raw completion counts and added localized advice. Context mode can now compute hands and body in parallel on the same frame with serial fallback. In four synthetic moving-palm trials, mean context analysis changed from 3.17 to 5.46 FPS with CPU from 153% to 161% of one logical processor. Matched all 48 local graph comparisons. Measurements vary with host load, and the 10–15 FPS goal remains open. No change to the 20 dictionary labels or weights. The previous experiment's media and extracted arrays were absent. No new training media was fetched.
+
+## 2026-12-30 · Batched word search and rolling transitions
+
+[Stream-v6](uzsl-stream.md) checks nearby starts of a linked gesture and allows one independently verified retry for the same title after a phase mismatch. The two classifiers accept a batch of windows for one endpoint. Both still use local single-threaded WASM. The change preserves the 20 approved labels and all weights.
+
+Across 198 constructed pairs and triples per classifier, exact ordered lists rose from 186 to 190 for hands and 191 to 194 for the optional face and shoulders mode. No unexpected words occurred in those groups. A separate reversed-middle control still produced an unexpected output in one of 22 trials per model. This is a fitted-data replay. Continuous signing by new people remains unverified.
+
+In a paired local Chromium 156 probe, each worker received ten distinct synthetic windows and one onset trace. Alternating old and new calls for 60 measured pairs after 18 warmups gave median / p95 worker round trips of 8.3 / 31.6 → 4.5 / 17.7 ms for hands and 7.4 / 24.5 → 5.1 / 18.5 ms for context. The largest absolute difference in class scores or similarities across batch sizes 1, 3, 6, 10 and 16 was zero. Individual windows did not show a consistent speed benefit. The probe ran during offline extraction and does not establish camera throughput or time from sign completion to text.

@@ -94,6 +94,9 @@ def fit(kind, tracks, ids, labels):
     first, second, variants = fit_centers(net.centers, means, ids)
     model = VariantNet(net, first, second).eval()
     contract = json.loads((ROOT / f"packages/recognition/uzsl-{kind}.json").read_text())
+    # This export has fixed axes. Only export_batch publishes a dynamic axis.
+    contract.pop("batchAxis", None)
+    contract.pop("maxBatch", None)
     if contract["labels"] != labels or len(ids) != len(tracks):
         raise ValueError("Label mismatch")
     dest = OUT / f"{kind}.onnx"
