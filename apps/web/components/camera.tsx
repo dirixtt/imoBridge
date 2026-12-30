@@ -338,9 +338,11 @@ export function CameraPanel({
                     ? t.waitingFirst
                     : metrics.rates.startup === "first"
                       ? t.startupRate
-                      : contextual && timing?.context
-                        ? t.slowContext
-                        : t.slowAnalysis}
+                      : metrics.rates.saving && metrics.fps >= 3
+                        ? t.idleRate
+                        : contextual && timing?.context
+                          ? t.slowContext
+                          : t.slowAnalysis}
             </span>
           )}
         </div>

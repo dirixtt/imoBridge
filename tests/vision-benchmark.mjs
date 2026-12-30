@@ -9,9 +9,10 @@ const contextual = process.env.CONTEXT === "1";
 const dictionary = process.env.DICTIONARY === "1";
 const policy = contextual ? context : baseline;
 const rolling = process.env.ROLLING === "1";
-const moving = process.env.MOVE_PALM === "1";
+const idle = process.env.PALM_FIXTURE === "0";
+const moving = !idle && process.env.MOVE_PALM === "1";
 const pair = process.env.PALM_FIXTURE === "2";
-const usePalm = pair || process.env.PALM_FIXTURE === "1";
+const usePalm = idle || pair || process.env.PALM_FIXTURE === "1";
 const url = new URL(process.env.BENCH_URL || "http://127.0.0.1:3000/");
 if (!["localhost", "127.0.0.1"].includes(url.hostname))
   throw Error("Local benchmark only");
@@ -45,6 +46,7 @@ try {
   await page.addInitScript(() => {
     window.times = [];
     window.jobs = [];
+    window.skipped = 0;
     window.boot = {};
     document.addEventListener(
       "click",
@@ -94,6 +96,7 @@ try {
             send(data, ...rest);
           };
           this.addEventListener("message", ({ data }) => {
+            if (data.type === "unchanged") window.skipped++;
             if (data.type === "ready") {
               window.boot.vision = performance.now() - window.epoch;
               window.boot.parallelPose = data.parallelPose === true;
@@ -123,7 +126,7 @@ try {
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
     await page.evaluate(
-      ({ pair, moving }) => {
+      ({ pair, moving, idle }) => {
         navigator.mediaDevices.getUserMedia = async () => {
           const canvas = document.createElement("canvas");
           window.palm(canvas, 0.9);
@@ -148,6 +151,14 @@ try {
           original.width = canvas.width;
           original.height = canvas.height;
           original.getContext("2d").drawImage(canvas, 0, 0);
+          if (idle) {
+            ctx.fillStyle = "#475462";
+            ctx.fillRect(0, 0, 640, 480);
+            window.showHand = () => {
+              window.appeared = performance.now();
+              ctx.drawImage(original, 0, 0);
+            };
+          }
           window.generated = 0;
           setInterval(() => {
             if (moving) {
@@ -164,7 +175,7 @@ try {
           return stream;
         };
       },
-      { pair, moving },
+      { pair, moving, idle },
     );
   }
   if (rolling) await page.locator(".stream-control input").check();
@@ -180,6 +191,7 @@ try {
     { timeout: 90000 },
   );
   const warmup = await page.evaluate(() => window.times[0].worker);
+  if (idle) await page.waitForTimeout(1800);
   if (dictionary) {
     await page.locator(".uz-list").click();
     await page.locator(".uz-dialog[open]").waitFor();
@@ -203,6 +215,7 @@ try {
       v.requestVideoFrameCallback(frame);
       window.times = [];
       window.jobs = [];
+      window.skipped = 0;
       const start = performance.now();
       await new Promise((resolve) => setTimeout(resolve, ms));
       return {
@@ -215,6 +228,7 @@ try {
         phase: document.querySelector("[data-phase]")?.dataset.phase,
         jobs: window.jobs.slice(),
         rows: window.times.slice(),
+        skipped: window.skipped,
         width: v.videoWidth,
         height: v.videoHeight,
       };
@@ -246,6 +260,15 @@ try {
     returnMs = await page.evaluate(() => {
       const first = window.times.find((r) => r.captured >= window.closedAt);
       return Math.round(first.sent + first.worker - window.closedAt);
+    });
+  }
+  let wakeMs;
+  if (idle && !dictionary) {
+    await page.evaluate(() => window.showHand());
+    await page.waitForFunction(() => window.times.some((r) => r.hands > 0));
+    wakeMs = await page.evaluate(() => {
+      const first = window.times.find((r) => r.hands > 0);
+      return Math.round(first.sent + first.worker - window.appeared);
     });
   }
   const toggle = page.locator(".live-controls .primary");
@@ -352,7 +375,9 @@ try {
       liveOnnxMs: stats.jobs.length
         ? quantiles(stats.jobs.map((j) => j.ms))
         : null,
-      synthetic: pair ? "pair" : usePalm ? "palm" : "camera",
+      wakeMs,
+      skipped: stats.skipped,
+      synthetic: idle ? "empty" : pair ? "pair" : usePalm ? "palm" : "camera",
       resolution: [stats.width, stats.height],
       seconds: +seconds.toFixed(2),
       trackSetting: stats.requested,

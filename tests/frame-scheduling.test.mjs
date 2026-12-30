@@ -333,3 +333,94 @@ test("cold tracker timings stay truthful and a fresh movement works immediately"
   assert.equal(latest.rates.startup, undefined);
   assert.equal(latest.fps, 0);
 });
+
+test("idle probes cannot count as analyses, supply neutral or survive pause", async (t) => {
+  let now = 100,
+    next,
+    latest;
+  const sent = [],
+    observed = [];
+  const worker = {
+    postMessage(data) {
+      sent.push(data);
+    },
+    terminate() {},
+  };
+  globalThis.Worker = function () {
+    return worker;
+  };
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  t.mock.method(performance, "now", () => now);
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  const video = {
+    videoWidth: 640,
+    videoHeight: 480,
+    readyState: 4,
+    requestVideoFrameCallback(cb) {
+      next = cb;
+      return 1;
+    },
+    cancelVideoFrameCallback() {},
+  };
+  const tracker = trackVideo(
+    video,
+    (f) => {
+      latest = f;
+    },
+    (time) => observed.push(time),
+    "uzsl",
+  );
+  t.after(() => {
+    tracker.dispose();
+    delete globalThis.Worker;
+    delete globalThis.createImageBitmap;
+  });
+  worker.onmessage({
+    data: { type: "ready", gestures: false, idleProbe: true },
+  });
+  const show = async (ms) => {
+    now += ms;
+    t.mock.timers.tick(ms);
+    next();
+    await Promise.resolve();
+  };
+  function reply(type = "result", hands = [], epoch = 0) {
+    worker.onmessage({ data: { type, epoch, hands, poses: [] } });
+  }
+  for (let i = 0; i < 10; i++) {
+    await show(i === 0 ? 0 : 100);
+    assert.equal(sent.at(-1).checkIdle, false);
+    reply();
+  }
+  for (let i = 0; i < 10; i++) {
+    await show(100);
+    assert.equal(sent.at(-1).checkIdle, true);
+    reply(i % 2 ? "unchanged" : "result");
+  }
+  await show(100);
+  assert.equal(observed.length, 15);
+  assert.equal(latest.fps, 8); // 15 actual completions in two seconds
+  assert.equal(latest.rates.saving, true);
+  reply("result", [
+    {
+      points: Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.4, z: 0 })),
+      side: "Right",
+      confidence: 1,
+    },
+  ]);
+  await show(100);
+  assert.equal(sent.at(-1).checkIdle, false);
+  reply();
+  await show(1100);
+  assert.equal(sent.at(-1).checkIdle, true);
+  tracker.enable(false);
+  assert.deepEqual(sent.at(-1), { type: "forget" });
+  tracker.enable(true);
+  await show(100);
+  reply("unchanged"); // late reply from the old epoch
+  await Promise.resolve();
+  assert.equal(sent.at(-1).epoch, 2);
+  assert.equal(sent.at(-1).checkIdle, false);
+  reply("result", [], 2);
+  assert.equal(observed.length, 18);
+});

@@ -16,7 +16,7 @@ The [updated models](docs/uzsl-variants.md) learn two forms of **Tanishmoq** fro
 
 The panel below the video shows three live estimates and a final ranking including the other class. Scores can be high even for a rejected motion. Choose a word manually when offered. A manual pick edits the draft without changing the recognized word history.
 
-If signing feels slow, compare input, preview and analysis FPS under the camera. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.
+If signing feels slow, compare input, preview and analysis FPS under the camera. In hands-only UzSL mode, the app can run fewer full checks after a second without hands in a still scene. The panel explains when this is happening. Compare rates again while moving a visible hand. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.
 
 See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
 

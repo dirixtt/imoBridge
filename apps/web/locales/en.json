@@ -94,6 +94,7 @@
   "waitingFirst": "Processing the first frame. Wait for tracking to start.",
   "startupRate": "This reading includes tracker startup. Check the next reading in 2 seconds.",
   "slowContext": "Try turning off face and shoulder tracking to save CPU. Confirm any pending words first.",
+  "idleRate": "When no hands or movement are detected, analysis runs less often. Motion triggers a full check.",
   "slowAnalysis": "Slow analysis can miss signs. Close unused apps.",
   "inputRate": "Input",
   "previewRate": "Preview",

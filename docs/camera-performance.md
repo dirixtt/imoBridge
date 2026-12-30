@@ -14,6 +14,32 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-30 • CPU use while waiting for a sign
+
+A local Chromium 156 profile of the hand graph on generated 640 × 480 images measured about 49–52 ms with no hands, 96–99 ms with one and 85 ms with two. These are block means after five warmups per block. The two-hand case spent about 3 ms in instrumented texture uploads and pixel reads. Even when the scene stayed empty, the detector repeatedly searched for palms. We kept MediaPipe 0.10.35. In a separate trial with 0.10.21, hand counts matched but normalized coordinates differed by up to 0.01048 on generated rotations.
+
+After one second without hands, the hands-only UzSL worker can compare a local 64 × 48 image against the last fully analyzed empty scene. A channel change over 24 at one pixel or over 9 at three pixels triggers full detection on that same capture. Gradual movement accumulates against the reference. Once a hand is detected, the worker discards the reference and processes each selected capture at the original resolution. Pause clears the reference and stop terminates the worker. No probe is treated as an observation, a neutral frame or a completed analysis.
+
+With a static scene the first capture at least 200 ms after the reference still gets full detection. At the idle sampling limit of 12 Hz this is usually about 252 ms between full checks. Slow or low-contrast entries can wait for this check, and a very brief movement below the threshold can be missed. Camera noise may remove the savings. The worker falls back to full tracking if readback fails or takes over 12 ms three consecutive times. A single cold read of 22.4 ms followed by reads near 1–2 ms made a one-strike cutoff ineffective. This optimization excludes personal gestures and the optional face and shoulders mode.
+
+### Comparison with 567c454
+
+Use the same updated benchmark on both local builds with `ROLLING=1 MOVE_PALM=1 BENCH_MS=12000`. Run `PALM_FIXTURE=0 npm run bench:vision` for a blank scene followed by a newly drawn palm and `PALM_FIXTURE=2 npm run bench:vision` for two moving palms. The input is a generated 640 × 480 canvas requested at 24 FPS. Real MediaPipe and ONNX Runtime Web ran in fresh Chromium 156 processes on two shared logical CPUs. Run order was new, old, old, new for idle and old, new, new, old for motion. The table averages two runs per condition, including their individual medians and p95s. CPU percentages use one logical CPU as 100%.
+
+| Metric | Idle before | Idle after | Moving before | Moving after |
+| --- | ---: | ---: | ---: | ---: |
+| Delivered FPS | 23.55 | 23.71 | 23.75 | 23.83 |
+| Preview FPS | 23.50 | 23.67 | 23.79 | 23.83 |
+| Completed analyses/s | 11.83 | 3.92 | 11.00 | 10.92 |
+| Chromium CPU | 86.5% | 46% | 124.5% | 126.5% |
+| Full worker round trip, median / p95 ms | 57.3 / 69.3 | 69.0 / 95.1 | 88.1 / 109.5 | 89.5 / 113.9 |
+| Live classifier round trip, median / p95 ms | — | — | 5.2 / 10.7 | 5.0 / 11.0 |
+| Skipped empty captures per run | 0 | 95 | 0 | 0 |
+
+The two idle runs took 181 and 208 ms from drawing the palm to receiving the first detection before the change, then 103 and 196 ms after. Two samples per build give no reliable estimate of wake latency. Neither motion run skipped any capture selected for analysis. Both hands were found in 264/264 completed analyses before and 262/262 after, with no gaps over 550 ms. The active path showed no throughput gain. Classifier timing excludes segmentation and waiting for confirmation. It cannot establish time from the end of a real sign to text. Offloading this classifier would leave the expensive hand graph local.
+
+The tests in `tests/idle.spec.mjs` check the first changed capture, the forced recheck, clearing on pause, stationary hands and a narrow-screen status transition. The graph test compares 378 coordinates against an always-on worker in memory. These synthetic tests cannot establish recognition quality on unseen signers, camera noise, battery life or performance in a live call.
+
 ## 2026-12-30 • First capture and overlapping hand and pose analysis
 
 In one pre-change nine-second trial with the optional face and shoulders mode, input reached 17.44 FPS and preview 13.11 FPS. The tracker completed 9 analyses, or 1 FPS. Median / p95 computation took 672 / 2213 ms. Median / p95 frame preparation took 0 / 0.1 ms. Five intervals exceeded 550 ms. Both hands were found each time. The first graph call took 5.89 s. Another baseline managed 2.50 FPS in context mode and 3.26 FPS with hands only. These results reproduce a processing bottleneck on a shared machine. They cannot identify the precise cause on a particular phone or laptop.

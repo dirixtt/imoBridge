@@ -42,6 +42,7 @@ export type Tracking = {
     received: number | null;
     preview: number | null;
     analysisMs: number | null;
+    saving?: boolean;
     startup?: "waiting" | "first";
     timing?: {
       prepareMs: number;
@@ -56,7 +57,13 @@ export type Tracking = {
   status: "loading" | "ready" | "failure";
 };
 type Reply =
-  | { type: "ready"; gestures: boolean; videoFrame?: boolean }
+  | {
+      type: "ready";
+      gestures: boolean;
+      videoFrame?: boolean;
+      idleProbe?: boolean;
+    }
+  | { type: "unchanged"; epoch: number }
   | { type: "bitmapRequired"; epoch: number }
   | { type: "failure" }
   | {
@@ -84,6 +91,7 @@ export function trackVideo(
     running = true,
     ready = false,
     busy = false,
+    idleProbe = false,
     direct = false,
     disposed = false;
   let animation = 0,
@@ -100,6 +108,7 @@ export function trackVideo(
     received = 0,
     preview = 0,
     completed = 0,
+    skipped = 0,
     captureMs = 0,
     prepareTotal = 0,
     computeTotal = 0,
@@ -134,6 +143,9 @@ export function trackVideo(
           received: frames >= received ? rate(frames - received) : null,
           preview: videoFrames ? rate(preview) : null,
           analysisMs: completed ? Math.round(elapsed / completed) : null,
+          ...(skipped && completed && Number.isFinite(idleSince)
+            ? { saving: true }
+            : {}),
           // Count every completed analysis. Identify a cold interval so the UI
           // can explain startup separately from sustained tracking speed.
           ...(ready && firstResult && busy
@@ -165,7 +177,7 @@ export function trackVideo(
     }
     started = now;
     received = frames;
-    preview = completed = elapsed = 0;
+    preview = completed = skipped = elapsed = 0;
     prepareTotal = computeTotal = timed = bodyTotal = handsTotal = bodyRuns = 0;
     firstMs = undefined;
   }
@@ -219,7 +231,8 @@ export function trackVideo(
   }
   function send(frame: ImageBitmap | VideoFrame, time: number, id: number) {
     try {
-      worker!.postMessage({ frame, time, epoch: id }, [frame]);
+      const checkIdle = idleProbe && time - idleSince >= 1000;
+      worker!.postMessage({ frame, time, epoch: id, checkIdle }, [frame]);
     } catch (error) {
       frame.close();
       throw error;
@@ -312,6 +325,7 @@ export function trackVideo(
       clearTimeout(watchdog);
       if (data.type === "failure") return fail();
       if (data.type === "ready") {
+        idleProbe = mode === "uzsl" && data.idleProbe === true;
         direct =
           mode !== "personal" &&
           data.videoFrame === true &&
@@ -338,6 +352,11 @@ export function trackVideo(
         return;
       }
       if (data.epoch !== epoch) {
+        void pump();
+        return;
+      }
+      if (data.type === "unchanged") {
+        skipped++;
         void pump();
         return;
       }
@@ -410,6 +429,7 @@ export function trackVideo(
       if (disposed || enabled === running) return;
       running = enabled;
       epoch++;
+      if (!enabled && idleProbe) worker?.postMessage({ type: "forget" });
       idleSince = Infinity;
       current = { status: current.status, hands: [], fps: null };
       report(current);

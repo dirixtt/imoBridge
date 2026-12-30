@@ -4,7 +4,12 @@ import type {
   PoseLandmarker,
 } from "@mediapipe/tasks-vision";
 declare const exports: typeof import("@mediapipe/tasks-vision");
-type Input = { frame: ImageBitmap | VideoFrame; time: number; epoch: number };
+type Input = {
+  frame: ImageBitmap | VideoFrame;
+  time: number;
+  epoch: number;
+  checkIdle?: boolean;
+};
 let recognizer: GestureRecognizer | undefined;
 let tracker: HandLandmarker;
 let body: PoseLandmarker | undefined;
@@ -22,6 +27,80 @@ const contextual = self.name === "context";
 let helper: Worker | undefined;
 type Files = Awaited<ReturnType<typeof exports.FilesetResolver.forVisionTasks>>;
 let files: Files;
+
+// Only the hand-only UzSL worker can use this shortcut. Compare with the
+// last *analyzed* empty scene so that gradual changes accumulate. A probe
+// never creates a tracking result or a neutral observation.
+let probe: OffscreenCanvasRenderingContext2D | undefined;
+let emptyScene:
+  { pixels: Uint8ClampedArray; time: number; epoch: number } | undefined;
+let probeDisabled = false;
+let slowReads = 0;
+function forgetScene() {
+  emptyScene = undefined;
+  probe = undefined;
+  slowReads = 0;
+}
+
+// Ignore slight camera noise. A large change in one pixel or smaller changes
+// in three pixels require full detection on this very frame.
+function similarImage(a: Uint8ClampedArray, b: Uint8ClampedArray) {
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const delta = Math.max(
+      Math.abs(a[i] - b[i]),
+      Math.abs(a[i + 1] - b[i + 1]),
+      Math.abs(a[i + 2] - b[i + 2]),
+    );
+    if (delta > 24 || (delta > 9 && ++changed >= 3)) return false;
+  }
+  return true;
+}
+
+function unchanged(input: Input) {
+  if (!input.checkIdle || probeDisabled || self.name !== "uzsl") {
+    if (emptyScene) forgetScene();
+    return false;
+  }
+  const started = performance.now();
+  try {
+    const width = 64,
+      height = 48;
+    if (!probe) {
+      const canvas = new OffscreenCanvas(width, height);
+      probe =
+        canvas.getContext("2d", { willReadFrequently: true }) ?? undefined;
+    }
+    if (!probe || probe.isContextLost?.()) throw Error();
+    probe.drawImage(input.frame, 0, 0, width, height);
+    const pixels = probe.getImageData(0, 0, width, height).data;
+    probe.clearRect(0, 0, width, height);
+    // A cold read or a scheduling stall can exceed the budget once.
+    // Stop probing on devices with consistently expensive readback.
+    slowReads = performance.now() - started > 12 ? slowReads + 1 : 0;
+    if (slowReads >= 3) {
+      forgetScene();
+      probeDisabled = true;
+      return false;
+    }
+    const { time, epoch } = input;
+    const prior = emptyScene;
+    if (
+      prior &&
+      prior.epoch === epoch &&
+      time > prior.time &&
+      time - prior.time < 200 &&
+      similarImage(pixels, prior.pixels)
+    )
+      return true;
+    emptyScene = { pixels, time, epoch };
+  } catch {
+    // Never penalize devices without an inexpensive CPU canvas readback.
+    forgetScene();
+    probeDisabled = true;
+  }
+  return false;
+}
 
 function loadBody() {
   return exports.PoseLandmarker.createFromOptions(files, {
@@ -166,21 +245,31 @@ async function start() {
   }
   postMessage({
     type: "ready",
+    idleProbe: self.name === "uzsl" && typeof OffscreenCanvas === "function",
     gestures: Boolean(recognizer),
     parallelPose: Boolean(helper),
     videoFrame: !personal && !recognizer && typeof VideoFrame === "function",
   });
 }
-onmessage = async ({ data }: { data: Input }) => {
+onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
+  if ("type" in data) {
+    forgetScene();
+    return;
+  }
   let pending: Promise<Pose | null> | undefined;
   try {
     const started = performance.now();
+    if (unchanged(data)) {
+      postMessage({ type: "unchanged", epoch: data.epoch });
+      return;
+    }
     const update =
       contextual && (bodyEpoch !== data.epoch || data.time - lastBody >= 250);
     if (update && helper) pending = ask(helper, data);
     const handsStart = performance.now();
     const recognized = recognizer?.recognizeForVideo(data.frame, data.time);
     const result = recognized ?? tracker.detectForVideo(data.frame, data.time);
+    if (emptyScene && result.landmarks.length) forgetScene();
     const categories = recognized?.gestures ?? [];
     const handsDone = performance.now();
     let bodyMs: number | undefined;
@@ -216,6 +305,7 @@ onmessage = async ({ data }: { data: Input }) => {
       })),
     });
   } catch {
+    forgetScene();
     if (pending) await pending;
     // Some engines expose WebCodecs but cannot upload a VideoFrame to WebGL.
     // Skip this capture and ask the sender for bitmaps on subsequent frames.

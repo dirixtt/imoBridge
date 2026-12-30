@@ -94,6 +94,7 @@
   "waitingFirst": "Birinchi kadr tahlil qilinmoqda. Kuzatuv boshlanishini kuting.",
   "startupRate": "Bu o‘lchovga kuzatuvchini ishga tushirish vaqti ham kiradi. 2 soniyadan keyingi natijani tekshiring.",
   "slowContext": "Tezlashtirish uchun yuz va yelka kuzatuvini o‘chirib ko‘ring. Avval taklif qilingan so‘zlarni tasdiqlang.",
+  "idleRate": "Qo‘llar va harakat ko‘rinmasa, tahlil kamroq bajariladi. Harakat sezilganda kadr darhol tekshiriladi.",
   "slowAnalysis": "Tahlil sekin. Imo-ishoralar o‘tib ketishi mumkin. Keraksiz ilovalarni yoping.",
   "inputRate": "Video",
   "previewRate": "Ko‘rish",
