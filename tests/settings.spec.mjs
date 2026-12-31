@@ -156,3 +156,68 @@ test("page canvas fallback tracks a synthetic palm with real MediaPipe and real 
     }),
   ).toBe("ended");
 });
+
+test("a fresh device recovers from a failed runtime import while tracking is still loading", async ({
+  page,
+}) => {
+  // Generated browser camera, real WASM. Hold the first tracker download so
+  // the test cannot pass if the two downloads become serial again.
+  let release;
+  const waiting = new Promise((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route("**/vision/worker.js", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  await page.route("**/uzsl/ort.wasm.min.js", (route) =>
+    ++requests === 1
+      ? route.fulfill({ status: 503, body: "" })
+      : route.continue(),
+  );
+  await page.goto("/");
+  const draft = page.locator(".entry textarea");
+  await draft.fill("Salom");
+  await page.locator(".intro button").click();
+  try {
+    await expect.poll(() => requests, { timeout: 30000 }).toBe(2);
+    await expect(page.locator("[data-phase=off]")).toBeEmpty();
+  } finally {
+    release();
+  }
+  await expect(page.locator("[data-phase=framing]")).toBeVisible({
+    timeout: 60000,
+  });
+  await expect(draft).toHaveValue("Salom");
+  await expect(page.locator(".stream-control input")).toBeChecked();
+  expect(requests).toBe(2);
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("persistent runtime failure stops after one retry and manual recovery keeps the draft", async ({
+  page,
+}) => {
+  let requests = 0;
+  const script = "**/uzsl/ort-wasm-simd-threaded.mjs";
+  await page.route(script, (route) => {
+    requests++;
+    return route.fulfill({ status: 503, body: "" });
+  });
+  await page.goto("/");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=failure]")).toBeVisible({
+    timeout: 60000,
+  });
+  expect(requests).toBe(2);
+  await expect(page.locator(".use-hands, .use-single")).toHaveCount(0);
+  const draft = page.locator(".entry textarea");
+  await draft.fill("Salom");
+  await page.unroute(script);
+  await page.locator(".uz-review .test").click();
+  await expect(page.locator("[data-phase=framing]")).toBeVisible({
+    timeout: 60000,
+  });
+  await expect(draft).toHaveValue("Salom");
+  await page.locator(".live-controls .secondary").click();
+});

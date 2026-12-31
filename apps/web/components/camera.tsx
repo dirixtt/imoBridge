@@ -83,7 +83,7 @@ export function CameraPanel({
   const attempt = useRef(0);
   const [state, setState] = useState<CameraState>("off");
   const [metrics, report] = useState(loading);
-  // A new tracker must report its own readiness before the model can start.
+  // Each tracker must report its own readiness before we show predictions.
   const mode = uzsl ? (contextual ? "context" : "uzsl") : "personal";
   const [trackedMode, setTrackedMode] = useState(mode);
   if (mode !== trackedMode) {
@@ -376,7 +376,9 @@ export function CameraPanel({
           continuous={continuous}
           contextual={contextual}
           t={t}
-          sessionOpen={active && metrics.status === "ready"}
+          // Load both workers after camera permission. A slow tracker should
+          // not delay downloading the classifier on a fresh device.
+          sessionOpen={active && metrics.status !== "failure"}
           active={analyzing && metrics.status === "ready"}
           receiver={receiver}
           message={message}

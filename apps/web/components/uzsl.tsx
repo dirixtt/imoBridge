@@ -255,13 +255,33 @@ export function Uzsl({
       reviewOnly = segment.reviewOnly;
       send(segment.samples, "final");
     }
-    function begin() {
+    // A failed runtime import is cached inside its worker. Replace that worker
+    // once during startup, within the original deadline. Never replay a sign
+    // or retry a rejected model contract here.
+    const deadline = performance.now() + 90000;
+    function begin(secondAttempt = false) {
+      if (stopped) return;
       show("loading");
 
       try {
-        worker = new Worker("/uzsl-worker.js");
-        timer = setTimeout(() => fail("runtime"), 90000);
-        worker.onerror = () => fail("runtime");
+        const current = new Worker("/uzsl-worker.js");
+        worker = current;
+        let initialized = false;
+        function runtimeError() {
+          if (stopped || current !== worker) return;
+          if (initialized) return fail("inference");
+          if (secondAttempt || performance.now() + 500 >= deadline)
+            return fail("runtime");
+          clearTimeout(timer);
+          current.terminate();
+          worker = undefined;
+          timer = setTimeout(() => begin(true), 500);
+        }
+        timer = setTimeout(() => fail("runtime"), deadline - performance.now());
+        worker.onerror = (event) => {
+          event.preventDefault();
+          runtimeError();
+        };
         worker.onmessage = ({
           data,
         }: {
@@ -274,10 +294,12 @@ export function Uzsl({
             starts?: number[];
           };
         }) => {
-          if (stopped) return;
+          if (stopped || current !== worker) return;
           clearTimeout(timer);
+          if (data.failed && data.stage === "runtime") return runtimeError();
           if (data.failed) return fail(data.stage ?? "model");
           if (data.ready) {
+            initialized = true;
             show("ready");
             // Retain the loaded model on pause, never a partial gesture or an
             // outstanding prediction. Drain a stale reply before new inference.
