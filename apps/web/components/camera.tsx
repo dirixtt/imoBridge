@@ -96,8 +96,9 @@ export function CameraPanel({
   const active = state === "live" || state === "paused";
   const covered = useSyncExternalStore(watchDialogs, dialogOpen, noDialog);
   const analyzing = state === "live" && !hidden && !covered;
-  const timing =
-    metrics.fps !== null && metrics.fps < 8 ? metrics.rates?.timing : undefined;
+  const timing = metrics.rates?.timing;
+  const idle = !metrics.count && metrics.rates?.saving;
+  const badge = idle ? t.idleBadge : t.handsCount + " " + metrics.count + "/2";
   const opening = state === "opening";
   const isError = !active && !opening && state !== "off";
   function stop(next: CameraState = "off") {
@@ -242,16 +243,16 @@ export function CameraPanel({
           {active && (
             <button
               className="fps"
-              aria-label={t.diagnostics}
+              aria-label={
+                analyzing && metrics.fps !== null
+                  ? t.diagnostics + ", " + badge + ", " + metrics.fps + " FPS"
+                  : t.diagnostics
+              }
               aria-expanded={details}
               disabled={!analyzing || !metrics.rates}
               onClick={() => showDetails(!details)}
             >
-              {analyzing && metrics.status === "ready" && (
-                <span>
-                  {t.handsCount} {metrics.count}/2
-                </span>
-              )}
+              {analyzing && metrics.status === "ready" && <span>{badge}</span>}
               <Activity size={16} />
               {analyzing ? (metrics.fps ?? "—") : "—"} FPS
               <ChevronDown size={14} />
@@ -344,6 +345,11 @@ export function CameraPanel({
               <b>{timing.context.bodyMs}</b> ms
             </span>
           )}
+          {metrics.rates.classifierMs !== undefined && (
+            <span className="w-full text-center">
+              {t.classifierTime} <b>{metrics.rates.classifierMs}</b> ms
+            </span>
+          )}
           {timing?.firstMs !== undefined && (
             <span className="w-full text-center">
               {t.firstFrame} <b>{timing.firstMs}</b> ms
@@ -359,7 +365,7 @@ export function CameraPanel({
                     ? t.waitingFirst
                     : metrics.rates.startup === "first"
                       ? t.startupRate
-                      : metrics.rates.saving && metrics.fps >= 3
+                      : idle && metrics.fps >= 3
                         ? t.idleRate
                         : contextual && timing?.context
                           ? t.slowContext
@@ -380,6 +386,7 @@ export function CameraPanel({
           // not delay downloading the classifier on a fresh device.
           sessionOpen={active && metrics.status !== "failure"}
           active={analyzing && metrics.status === "ready"}
+          onInference={(ms) => tracker.current?.recordInference(ms)}
           receiver={receiver}
           message={message}
           edit={edit}

@@ -416,6 +416,11 @@ test("rolling review keeps synthetic signs ordered and requires explicit approva
     Object.assign(window.fixture, { replies: 1, frames: 500, id: 2 }),
   );
   await expect(review).toHaveText(["Rahmat"], { timeout: 25000 });
+  await page.locator(".fps").click();
+  await expect(page.locator(".camera-rates")).toContainText(
+    /UzSL hisoblash vaqti [0-9.]+ ms/,
+  );
+  await page.locator(".fps").click();
   await page.evaluate(() => {
     window.fixture.id = 3;
   });

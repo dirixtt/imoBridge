@@ -97,6 +97,7 @@ export function Uzsl({
   t,
   active,
   sessionOpen,
+  onInference,
   receiver,
   message,
   edit,
@@ -108,6 +109,7 @@ export function Uzsl({
   continuous: boolean;
   active: boolean;
   sessionOpen: boolean;
+  onInference: (ms: number) => void;
   receiver: RefObject<Observe | null>;
   message: string;
   edit: (s: string) => void;
@@ -171,6 +173,7 @@ export function Uzsl({
     show("added");
   }
   const add = useEffectEvent(insert);
+  const recordInference = useEffectEvent(onInference);
   useEffect(() => {
     if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
@@ -178,12 +181,16 @@ export function Uzsl({
       ? new RollingSigns(contract, phases.rollingMargin, boundary)
       : null;
     let job: ReturnType<RollingSigns["next"]>;
+    // At most one classifier request can be outstanding. Only measure the
+    // worker round trip, never startup, the signing interval or user review.
+    let sentAt: number | undefined;
     function pump() {
       if (!stream || job || stopped || queue.current.length >= reviewLimit)
         return;
       job = stream.next();
       if (!job) return;
       timer = setTimeout(fail, 8000);
+      sentAt = performance.now();
       worker!.postMessage(
         { samples: job.samples, order: job.order, trace: job.trace },
         [
@@ -226,6 +233,7 @@ export function Uzsl({
     function send(samples: Float32Array[], kind: "preview" | "final") {
       pending = kind;
       timer = setTimeout(fail, 8000);
+      sentAt = performance.now();
       worker!.postMessage(
         { samples, order: kind === "final" ? samples[0] : undefined },
         samples.map((s) => s.buffer),
@@ -298,6 +306,10 @@ export function Uzsl({
           clearTimeout(timer);
           if (data.failed && data.stage === "runtime") return runtimeError();
           if (data.failed) return fail(data.stage ?? "model");
+          if (data.outputs && sentAt !== undefined && (job || pending)) {
+            recordInference(performance.now() - sentAt);
+            sentAt = undefined;
+          }
           if (data.ready) {
             initialized = true;
             show("ready");
@@ -309,6 +321,7 @@ export function Uzsl({
               show("ready");
             };
             interrupt.current = () => {
+              sentAt = undefined;
               stream?.reset();
               if (queue.current.length) replaceQueue([]);
               missing = false;

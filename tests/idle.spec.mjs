@@ -148,6 +148,7 @@ test("the camera explains a quiet scene and returns to full checks for a station
   expect(await rates.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );
+  await expect(page.locator(".fps")).toContainText("Ожидание");
   expect(await page.evaluate(() => window.probes.skipped)).toBeGreaterThan(0);
   await page.evaluate(() => window.showPalm());
   await page.waitForFunction(() => window.probes.visible >= 3);
@@ -155,7 +156,78 @@ test("the camera explains a quiet scene and returns to full checks for a station
   await page.waitForFunction(() => window.probes.visible >= 12);
   expect(await page.evaluate(() => window.probes.skipped)).toBe(skipped);
   await expect(rates).not.toContainText("Без рук и движения");
+  await expect(page.locator(".fps")).toContainText("1/2");
   await expect(page.locator(".entry textarea")).toHaveValue("");
   await page.locator(".live-controls .secondary").click();
   await page.evaluate(() => window.finishFixture());
+});
+
+// Only generated images, with synthetic timestamps to exercise both clocks.
+test("context idle checks keep pose updates on time and wake on a visible palm", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.addScriptTag({ content: palm.toString() });
+  const events = await page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 480;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#475462";
+    ctx.fillRect(0, 0, c.width, c.height);
+    const worker = new Worker("/vision/worker.js", { name: "context" });
+    const reply = () =>
+      new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => resolve(data);
+        worker.onerror = () => reject(Error("Tracker failed"));
+      });
+    const summary = [];
+    async function capture(time, epoch = 0) {
+      const frame = await createImageBitmap(c);
+      const answer = reply();
+      worker.postMessage({ time, frame, epoch, checkIdle: true }, [frame]);
+      const result = await answer;
+      if (result.epoch !== epoch) throw Error("Stale result");
+      if (result.type === "unchanged" && (result.hands || result.anchors))
+        throw Error("Replayed observation");
+      summary.push([
+        result.type,
+        result.hands?.length ?? null,
+        Number.isFinite(result.bodyMs),
+      ]);
+    }
+    try {
+      const ready = await reply();
+      if (!ready.idleProbe) throw Error("Context probe unavailable");
+      await capture(100);
+      await capture(180);
+      ctx.fillStyle = "#986952";
+      ctx.fillRect(0, 0, c.width, c.height);
+      await capture(260); // Lighting changed, no hands. Reset comparison image.
+      await capture(350); // Due body update, even with a recent reference.
+      await capture(440);
+      await capture(530, 1); // First capture after a pause.
+      await capture(610, 1);
+      window.palm(c, 0.9);
+      await capture(690, 1);
+      await capture(770, 1); // Never cache a visible hand as an empty frame.
+      return summary;
+    } finally {
+      worker.terminate();
+    }
+  });
+  const pose = ["result", 0, true],
+    skip = ["unchanged", null, false],
+    hand = ["result", 1, false];
+  expect(events).toEqual([
+    pose,
+    skip,
+    ["result", 0, false],
+    pose,
+    skip,
+    pose,
+    skip,
+    hand,
+    hand,
+  ]);
 });

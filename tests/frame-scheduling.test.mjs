@@ -79,12 +79,18 @@ test("synthetic video skips queued frames, counts completions and ignores pre-pa
   advance(1810);
   assert.equal(latest.fps, 1);
   assert.deepEqual(latest.rates, { received: 2, preview: 2, analysisMs: 40 });
+  tracker.recordInference(2.4);
+  tracker.recordInference(5);
+  tracker.recordInference(Number.NaN);
+  tracker.recordInference(-1);
   advance(2000);
+  assert.equal(latest.rates.classifierMs, 3.7);
   assert.equal(latest.fps, 0);
   assert.equal(latest.rates.analysisMs, null);
   tracker.enable(false);
   assert.equal(callback, null);
   assert.equal(latest.rates, undefined);
+  tracker.recordInference(200);
   tracker.enable(true);
   reply();
   assert.deepEqual(seen, [140, 220]);
@@ -95,6 +101,7 @@ test("synthetic video skips queued frames, counts completions and ignores pre-pa
   assert.equal(latest.fps, 0.5);
   assert.equal(latest.rates.received, 0.5);
   assert.equal(latest.rates.preview, 0.5);
+  assert.equal(latest.rates.classifierMs, undefined);
   tracker.dispose();
   assert.equal(callback, null);
 });

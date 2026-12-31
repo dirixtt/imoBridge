@@ -35,7 +35,11 @@ try {
   });
   await page.goto(current.href);
   await page.addScriptTag({ content: palm.toString() });
-  const results = await page.evaluate(async (compare) => {
+  const config = {
+    compare: Boolean(reference),
+    mode: process.env.CONTEXT === "1" ? "context" : "uzsl",
+  };
+  const results = await page.evaluate(async ({ compare, mode }) => {
     const canvas = document.createElement("canvas"),
       source = document.createElement("canvas");
     canvas.width = 640;
@@ -43,7 +47,7 @@ try {
     const ctx = canvas.getContext("2d");
     const urls = compare ? ["reference", "worker"] : ["worker"];
     const workers = urls.map(
-      (key) => new Worker("/vision/" + key + ".js", { name: "uzsl" }),
+      (key) => new Worker("/vision/" + key + ".js", { name: mode }),
     );
     const reply = (w) =>
       new Promise((ok, bad) => {
@@ -136,7 +140,7 @@ try {
     } finally {
       workers.forEach((w) => w.terminate());
     }
-  }, Boolean(reference));
+  }, config);
   console.log(JSON.stringify(results));
   for (const stat of results) {
     assert.equal(stat.scored, 60);

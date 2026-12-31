@@ -171,3 +171,57 @@ test("a failed, ambiguous or inconsistent second look preserves the first detect
     }
   }
 });
+
+test("context starts the independent pose helper alongside hands, serializes local fallback", async () => {
+  const events = [];
+  let failHelper, finishHands;
+  const handsReady = new Promise((resolve) => {
+    finishHands = resolve;
+  });
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  const scope = {
+    self: { name: "context" },
+    onmessage: null,
+    navigator: { hardwareConcurrency: 2 },
+    Worker: class {
+      constructor() {
+        failHelper = () => this.onmessage({ data: { type: "failure" } });
+        events.push("helper");
+      }
+      terminate() {
+        events.push("terminated");
+      }
+    },
+    OffscreenCanvas: class {
+      getContext() {
+        return { getExtension: () => null };
+      }
+    },
+    postMessage: (msg) => events.push(msg.type),
+    exports: {
+      FilesetResolver: { forVisionTasks: async () => ({}) },
+      HandLandmarker: {
+        createFromOptions: async () => {
+          events.push("hands");
+          await handsReady;
+          return {};
+        },
+      },
+      PoseLandmarker: {
+        createFromOptions: async () => {
+          events.push("pose");
+          return {};
+        },
+      },
+    },
+  };
+  runInNewContext(script, scope);
+  await tick();
+  assert.deepEqual(events, ["helper", "hands"]);
+  failHelper();
+  await tick();
+  assert.deepEqual(events, ["helper", "hands", "terminated"]);
+  finishHands();
+  await tick();
+  assert.deepEqual(events, ["helper", "hands", "terminated", "pose", "ready"]);
+});

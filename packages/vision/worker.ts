@@ -25,6 +25,7 @@ type Pose = {
 };
 let anchors: Reference[] = [];
 const contextual = self.name === "context";
+const dictionary = contextual || self.name === "uzsl";
 let helper: Worker | undefined;
 type Files = Awaited<ReturnType<typeof exports.FilesetResolver.forVisionTasks>>;
 let files: Files;
@@ -106,9 +107,8 @@ function checkEntry(input: Input, start: number, first: HandLandmarkerResult) {
   return first;
 }
 
-// Only the hand-only UzSL worker can use this shortcut. Compare with the
-// last *analyzed* empty scene so that gradual changes accumulate. A probe
-// never creates a tracking result or a neutral observation.
+// Compare with the last *analyzed* empty scene so gradual changes accumulate.
+// A probe never creates a tracking result, body anchor or neutral observation.
 let probe: OffscreenCanvasRenderingContext2D | undefined;
 let emptyScene:
   { pixels: Uint8ClampedArray; time: number; epoch: number } | undefined;
@@ -135,8 +135,8 @@ function similarImage(a: Uint8ClampedArray, b: Uint8ClampedArray) {
   return true;
 }
 
-function unchanged(input: Input) {
-  if (!input.checkIdle || probeDisabled || self.name !== "uzsl") {
+function unchanged(input: Input, refreshPose: boolean) {
+  if (!input.checkIdle || probeDisabled || !dictionary) {
     if (emptyScene) forgetScene();
     return false;
   }
@@ -164,6 +164,7 @@ function unchanged(input: Input) {
     const { time, epoch } = input;
     const prior = emptyScene;
     if (
+      !refreshPose &&
       prior &&
       prior.epoch === epoch &&
       time > prior.time &&
@@ -254,7 +255,7 @@ function ask(worker: Worker, input?: Input): Promise<Pose | null> {
   });
 }
 
-async function initPose() {
+async function startPoseHelper() {
   if (typeof Worker === "function" && navigator.hardwareConcurrency >= 2) {
     try {
       helper = new Worker("/vision/worker.js", { name: "pose-only" });
@@ -264,7 +265,6 @@ async function initPose() {
       helper = undefined;
     }
   }
-  if (!helper) body = await loadBody();
 }
 
 // Use the native file path to keep the model out of the graph's serialized options.
@@ -299,8 +299,10 @@ async function start() {
     postMessage({ type: "ready" });
     return;
   }
-  const personal = !contextual && self.name !== "uzsl";
-  if (contextual) await initPose();
+  const personal = !dictionary;
+  // The nested worker owns a separate WASM loader. Start it alongside the
+  // hand graph, but never initialize two graphs concurrently in this worker.
+  const poseStartup = contextual ? startPoseHelper() : undefined;
   try {
     if (personal) {
       recognizer = await exports.GestureRecognizer.createFromOptions(
@@ -315,7 +317,10 @@ async function start() {
       );
     }
   } catch {
-    if (contextual) throw Error("Hand tracker unavailable");
+    if (contextual) {
+      helper?.terminate();
+      throw Error("Hand tracker unavailable");
+    }
     if (!personal) {
       recognizer = await exports.GestureRecognizer.createFromOptions(
         files,
@@ -335,9 +340,13 @@ async function start() {
       }
     }
   }
+  if (poseStartup) {
+    await poseStartup;
+    if (!helper) body = await loadBody();
+  }
   postMessage({
     type: "ready",
-    idleProbe: self.name === "uzsl" && typeof OffscreenCanvas === "function",
+    idleProbe: !personal && typeof OffscreenCanvas === "function",
     gestures: Boolean(recognizer),
     parallelPose: Boolean(helper),
     videoFrame: !personal && !recognizer && typeof VideoFrame === "function",
@@ -352,22 +361,20 @@ onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
   let pending: Promise<Pose | null> | undefined;
   try {
     const started = performance.now();
-    if (unchanged(data)) {
+    // Do not postpone a body update (including the first one after resume).
+    // Its full hand check also establishes the new comparison image.
+    const update =
+      contextual && (bodyEpoch !== data.epoch || data.time - lastBody >= 250);
+    if (unchanged(data, update)) {
       postMessage({ type: "unchanged", epoch: data.epoch });
       return;
     }
-    const update =
-      contextual && (bodyEpoch !== data.epoch || data.time - lastBody >= 250);
     if (update && helper) pending = ask(helper, data);
     const handsStart = performance.now();
     const recognized = recognizer?.recognizeForVideo(data.frame, data.time);
     let result = recognized ?? tracker.detectForVideo(data.frame, data.time);
     // The steady two-palm path needs no additional state or side checks.
-    if (
-      (entry || result.landmarks.length === 1) &&
-      !recognized &&
-      self.name === "uzsl"
-    )
+    if ((entry || result.landmarks.length === 1) && !recognized && dictionary)
       result = checkEntry(data, handsStart, result);
     if (emptyScene && result.landmarks.length) forgetScene();
     const categories = recognized?.gestures ?? [];

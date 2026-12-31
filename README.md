@@ -14,7 +14,7 @@ Open **Sozlamalar** (sliders) to change modes, select personal gestures, adjust 
 
 For isolated signs, turn off **Ketma-ket ishoralar · sinov**. Show a complete movement and move your hands out of view for about half a second or choose **Ishorani yakunlash**. In isolated hands-only mode, stable matches can enter the draft directly. Check the text before using it.
 
-Keep both palms inside the frame where possible. The [hand tracker](docs/camera-performance.md) can recheck a fast entry at the edge in hands-only UzSL mode. Brief losses of tracking can still interrupt a sign.
+Keep both palms inside the frame where possible. The [hand tracker](docs/camera-performance.md) can recheck a fast entry at the edge in both UzSL modes. Brief losses of tracking can still interrupt a sign.
 
 For the **Yuz va yelka · sinov** model, keep your face and shoulders in frame. Five green reference points locate the hands relative to the signer. Confirm a suggestion to insert it. This mode uses additional CPU and may reduce FPS. Uncheck it for the original hand model. See [context model and evidence](docs/uzsl-context.md).
 
@@ -22,7 +22,7 @@ The [updated models](docs/uzsl-variants.md) learn two forms of **Tanishmoq** fro
 
 The panel below the video shows three live estimates and a final ranking including the other class. Scores can be high even for a rejected motion. Choose a word manually when offered. A manual pick edits the draft without changing the recognized word history.
 
-If signing feels slow, tap FPS to compare input, preview and analysis rates. In hands-only UzSL mode, the app can run fewer full checks after a second without hands in a still scene. The panel explains when this is happening. Compare rates again while moving a visible hand. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.
+If signing feels slow, tap **FPS** to compare camera input, preview and completed hand checks. **Kutish** means the scene has been still with no hands and the tracker skipped some repeated checks. Compare again with a moving hand in view. The [diagnostics](docs/camera-performance.md) include processing times. **UzSL hisoblash vaqti** appears only when the classifier has replied in the last measurement window. Timings stay on the device.
 
 See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
 

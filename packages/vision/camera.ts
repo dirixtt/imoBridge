@@ -42,6 +42,7 @@ export type Tracking = {
     received: number | null;
     preview: number | null;
     analysisMs: number | null;
+    classifierMs?: number;
     saving?: boolean;
     startup?: "waiting" | "first";
     timing?: {
@@ -116,6 +117,8 @@ export function trackVideo(
     captureMs = 0,
     prepareTotal = 0,
     computeTotal = 0,
+    classifierTotal = 0,
+    classifierRuns = 0,
     bodyTotal = 0,
     handsTotal = 0,
     bodyRuns = 0,
@@ -147,6 +150,12 @@ export function trackVideo(
           received: frames >= received ? rate(frames - received) : null,
           preview: videoFrames ? rate(preview) : null,
           analysisMs: completed ? Math.round(elapsed / completed) : null,
+          ...(classifierRuns
+            ? {
+                classifierMs:
+                  Math.round((classifierTotal * 10) / classifierRuns) / 10,
+              }
+            : {}),
           ...(skipped && completed && Number.isFinite(idleSince)
             ? { saving: true }
             : {}),
@@ -183,6 +192,7 @@ export function trackVideo(
     received = frames;
     preview = completed = skipped = elapsed = 0;
     prepareTotal = computeTotal = timed = bodyTotal = handsTotal = bodyRuns = 0;
+    classifierTotal = classifierRuns = 0;
     firstMs = undefined;
   }
   function startMeter() {
@@ -353,7 +363,7 @@ export function trackVideo(
     if (data.type === "pageCanvas") return void startPageCamera();
     if (data.type === "failure") return fail();
     if (data.type === "ready") {
-      idleProbe = mode === "uzsl" && data.idleProbe === true;
+      idleProbe = mode !== "personal" && data.idleProbe === true;
       direct =
         mode !== "personal" &&
         data.videoFrame === true &&
@@ -450,6 +460,13 @@ export function trackVideo(
   }
   return {
     dispose,
+    // Count actual completed classifier calls, independently of camera FPS.
+    recordInference(ms: number) {
+      if (!running || !ready || disposed || !Number.isFinite(ms) || ms < 0)
+        return;
+      classifierTotal += ms;
+      classifierRuns++;
+    },
     resolvePose(repeat: boolean) {
       if (!gate || disposed) return;
       if (repeat) gate.reset();
