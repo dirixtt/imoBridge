@@ -1,3 +1,4 @@
+import { recognition } from "./preferences.mjs";
 // Local diagnostic only. Stub vision to isolate the cost of UI updates using generated points.
 import { chromium } from "@playwright/test";
 // First port is the candidate, second is the baseline. ABBA order limits drift.
@@ -58,7 +59,9 @@ try {
   });
   for (const port of [candidate, baseline, baseline, candidate]) {
     await page.goto("http://127.0.0.1:" + port + "/");
-    await page.locator(".uz-mode").last().click();
+    if (await page.locator(".settings-open").count())
+      await recognition(page, { personal: true });
+    else await page.locator(".uz-mode").last().click();
     await page.locator(".intro button").click();
     await page.waitForFunction(() => window.n >= 14, undefined, {
       timeout: 45000,

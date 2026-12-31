@@ -1,3 +1,4 @@
+import { recognition } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 
 // Synthetic camera and injected worker replies only. Tests the real segment
@@ -121,6 +122,7 @@ test("dialogs suspend capture, discard partial motion and respect a manual pause
 }) => {
   await injectWorkers(page);
   await page.goto("/");
+  await recognition(page);
   const editor = page.locator(".entry textarea");
   await editor.fill("Test");
   await page.locator(".intro button").click();
@@ -172,6 +174,7 @@ test("synthetic signs preserve source words and discard results across a pause",
 }) => {
   await injectWorkers(page);
   await page.goto("/");
+  await recognition(page);
   const draft = page.locator(".entry textarea");
   const source = page.locator(".uz-source li");
   await draft.fill("Test");
@@ -214,6 +217,7 @@ test("sparse dictionary matches require review and a manual end waits for neutra
   await injectWorkers(page);
   await page.setViewportSize({ width: 350, height: 780 });
   await page.goto("/");
+  await recognition(page);
   await page.locator("nav select").selectOption("ru");
   const draft = page.locator(".entry textarea");
   const source = page.locator(".uz-source li");
@@ -274,6 +278,7 @@ test("live percentages use model scores and rejected titles stay manual", async 
   await injectWorkers(page);
   await page.setViewportSize({ width: 350, height: 810 });
   await page.goto("/");
+  await recognition(page);
   await page.locator("nav select").selectOption("ru");
   const draft = page.locator(".entry textarea");
   const panel = page.locator(".uz-scores");
@@ -324,6 +329,7 @@ test("a slow preview cannot overwrite the final decision or swallow its frames",
 }) => {
   await injectWorkers(page);
   await page.goto("/");
+  await recognition(page);
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=ready]")).toBeVisible({
     timeout: 45000,
@@ -352,9 +358,8 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   await injectWorkers(page);
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/");
-  const option = page.locator(".context-controls input"),
-    draft = page.locator(".entry textarea");
-  await option.check();
+  const draft = page.locator(".entry textarea");
+  await recognition(page, { context: true });
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=framing]")).toBeVisible({
     timeout: 30000,
@@ -382,7 +387,7 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   await page.evaluate(() => (window.fixture.anchored = false));
   await expect(page.locator("[data-phase=framing]")).toBeVisible();
   await expect(page.locator(".uz-scores li")).toHaveCount(0);
-  await option.uncheck();
+  await recognition(page);
   await expect
     .poll(() => page.evaluate(() => window.fixture.version))
     .toBe("uzsl-v3-batch1");
@@ -402,7 +407,7 @@ test("rolling review keeps synthetic signs ordered and requires explicit approva
   const draft = page.locator(".entry textarea");
   const review = page.locator(".stream-review li");
   await draft.fill("Test");
-  await page.locator(".stream-control input").check();
+  await recognition(page, { rolling: true });
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=ready]")).toBeVisible({
     timeout: 30000,
@@ -442,8 +447,8 @@ test("rolling review retains a word once through synthetic framing loss", async 
 }) => {
   await injectWorkers(page);
   await page.goto("/");
-  await page.locator(".context-controls input").check();
-  await page.locator(".stream-control input").check();
+  await expect(page.locator(".context-controls input")).toBeChecked();
+  await expect(page.locator(".stream-control input")).toBeChecked();
   await page.locator(".intro button").click();
   const review = page.locator(".stream-review li");
   await expect(page.locator("[data-phase=framing]")).toBeVisible({
@@ -483,6 +488,7 @@ test("synthetic order veto blocks a confident title until a complete sign", asyn
 }) => {
   await injectWorkers(page);
   await page.goto("/");
+  await recognition(page);
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=ready]")).toBeVisible({
     timeout: 30000,
@@ -517,6 +523,7 @@ test("a delayed first hand cannot lock the next synthetic sign on startup", asyn
 }) => {
   await injectWorkers(page);
   await page.goto("/");
+  await recognition(page);
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       cold: 3500,

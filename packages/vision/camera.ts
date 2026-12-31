@@ -57,6 +57,7 @@ export type Tracking = {
   status: "loading" | "ready" | "failure";
 };
 type Reply =
+  | { type: "pageCanvas" }
   | {
       type: "ready";
       gestures: boolean;
@@ -87,6 +88,9 @@ export function trackVideo(
   ) => void,
   mode: "uzsl" | "context" | "personal" = "personal",
 ) {
+  let pageCamera: Awaited<
+    ReturnType<typeof import("./page-camera").createPageCamera>
+  >;
   let worker: Worker | undefined,
     running = true,
     ready = false,
@@ -217,12 +221,14 @@ export function trackVideo(
   let gate: PoseGate | undefined;
   let watchdog: ReturnType<typeof setTimeout>;
   function dispose() {
+    if (disposed) return;
     disposed = true;
     sequence.reset();
     gate?.reset();
     stopListening();
     clearTimeout(watchdog);
     worker?.terminate();
+    pageCamera?.close();
   }
   function fail() {
     if (disposed) return;
@@ -275,6 +281,12 @@ export function trackVideo(
         1,
         640 / Math.max(video.videoWidth, video.videoHeight),
       );
+      if (pageCamera) {
+        const result = pageCamera.analyze(video, ratio, now, id);
+        captureMs = Math.max(0, performance.now() - now - result.computeMs);
+        receive(result);
+        return;
+      }
       // WebCodecs can transfer the current video image without building an
       // intermediate bitmap on the UI thread. Keep the original resize path.
       if (direct && ratio === 1) {
@@ -316,104 +328,122 @@ export function trackVideo(
       fail();
     }
   }
+  async function startPageCamera() {
+    worker?.terminate();
+    worker = undefined;
+    watchdog = setTimeout(fail, 60000);
+    try {
+      const { createPageCamera } = await import("./page-camera.ts");
+      if (disposed) return;
+      const camera = await createPageCamera(mode, () => disposed);
+      if (!camera) return;
+      if (disposed) {
+        camera.close();
+        return;
+      }
+      pageCamera = camera;
+      receive({ type: "ready", gestures: mode === "personal" });
+    } catch {
+      fail();
+    }
+  }
+  function receive(data: Reply) {
+    if (disposed) return;
+    clearTimeout(watchdog);
+    if (data.type === "pageCanvas") return void startPageCamera();
+    if (data.type === "failure") return fail();
+    if (data.type === "ready") {
+      idleProbe = mode === "uzsl" && data.idleProbe === true;
+      direct =
+        mode !== "personal" &&
+        data.videoFrame === true &&
+        typeof VideoFrame === "function";
+      ready = true;
+      // Do not count model download time against the first analysis window.
+      if (running) startMeter();
+      if (data.gestures) gate = new PoseGate();
+      current = {
+        ...current,
+        fps: null,
+        hands: [],
+        status: "ready",
+        pose: gate ? { pending: null, phase: "ready" } : undefined,
+      };
+      report(current);
+      void pump();
+      return;
+    }
+    busy = false;
+    if (data.type === "bitmapRequired") {
+      direct = false;
+      void pump();
+      return;
+    }
+    if (data.epoch !== epoch) {
+      void pump();
+      return;
+    }
+    if (data.type === "unchanged") {
+      skipped++;
+      void pump();
+      return;
+    }
+    const cold = firstResult;
+    firstResult = false;
+    const captured = lastCapture;
+    const latency = performance.now() - captured;
+    const staleStart = cold && latency > startupGap && latest !== consumed;
+    idleSince = data.hands.length ? Infinity : Math.min(captured, idleSince);
+    completed++;
+    if (typeof data.computeMs === "number" && Number.isFinite(data.computeMs)) {
+      prepareTotal += captureMs;
+      computeTotal += data.computeMs;
+      let serialBody = 0;
+      if (
+        typeof data.bodyMs === "number" &&
+        data.bodyMs >= 0 &&
+        data.bodyMs <= data.computeMs
+      ) {
+        serialBody = data.bodyMs;
+        bodyTotal += data.bodyMs;
+        bodyRuns++;
+      }
+      // In parallel mode the two execution intervals can overlap. Older
+      // cached workers supply only the total and serial pose duration.
+      handsTotal +=
+        typeof data.handsMs === "number" &&
+        Number.isFinite(data.handsMs) &&
+        data.handsMs >= 0
+          ? data.handsMs
+          : data.computeMs - serialBody;
+      if (cold) firstMs = Math.round(latency);
+      timed++;
+    }
+    elapsed += latency;
+    void pump();
+    // A newer frame is already available beyond the model's normal gap.
+    // Avoid locking an empty recognizer on a hand from several seconds ago.
+    // Later gaps still go through the normal interruption and repeat gates.
+    if (staleStart) return;
+    observe?.(
+      captured,
+      data.hands.map((d) => d.points),
+      video.videoWidth / video.videoHeight,
+      data.anchors,
+    );
+    current = {
+      ...current,
+      hands: sequence.push(captured, data.hands),
+      anchors: data.anchors,
+      pose: gate?.push(captured, data.poses),
+    };
+    report(current);
+  }
   try {
     worker = new Worker("/vision/worker.js", { name: mode });
     worker.onerror = fail;
     watchdog = setTimeout(fail, 60000);
-    worker.onmessage = ({ data }: { data: Reply }) => {
-      if (disposed) return;
-      clearTimeout(watchdog);
-      if (data.type === "failure") return fail();
-      if (data.type === "ready") {
-        idleProbe = mode === "uzsl" && data.idleProbe === true;
-        direct =
-          mode !== "personal" &&
-          data.videoFrame === true &&
-          typeof VideoFrame === "function";
-        ready = true;
-        // Do not count model download time against the first analysis window.
-        if (running) startMeter();
-        if (data.gestures) gate = new PoseGate();
-        current = {
-          ...current,
-          fps: null,
-          hands: [],
-          status: "ready",
-          pose: gate ? { pending: null, phase: "ready" } : undefined,
-        };
-        report(current);
-        void pump();
-        return;
-      }
-      busy = false;
-      if (data.type === "bitmapRequired") {
-        direct = false;
-        void pump();
-        return;
-      }
-      if (data.epoch !== epoch) {
-        void pump();
-        return;
-      }
-      if (data.type === "unchanged") {
-        skipped++;
-        void pump();
-        return;
-      }
-      const cold = firstResult;
-      firstResult = false;
-      const captured = lastCapture;
-      const latency = performance.now() - captured;
-      const staleStart = cold && latency > startupGap && latest !== consumed;
-      idleSince = data.hands.length ? Infinity : Math.min(captured, idleSince);
-      completed++;
-      if (
-        typeof data.computeMs === "number" &&
-        Number.isFinite(data.computeMs)
-      ) {
-        prepareTotal += captureMs;
-        computeTotal += data.computeMs;
-        let serialBody = 0;
-        if (
-          typeof data.bodyMs === "number" &&
-          data.bodyMs >= 0 &&
-          data.bodyMs <= data.computeMs
-        ) {
-          serialBody = data.bodyMs;
-          bodyTotal += data.bodyMs;
-          bodyRuns++;
-        }
-        // In parallel mode the two execution intervals can overlap. Older
-        // cached workers supply only the total and serial pose duration.
-        handsTotal +=
-          typeof data.handsMs === "number" &&
-          Number.isFinite(data.handsMs) &&
-          data.handsMs >= 0
-            ? data.handsMs
-            : data.computeMs - serialBody;
-        if (cold) firstMs = Math.round(latency);
-        timed++;
-      }
-      elapsed += latency;
-      void pump();
-      // A newer frame is already available beyond the model's normal gap.
-      // Avoid locking an empty recognizer on a hand from several seconds ago.
-      // Later gaps still go through the normal interruption and repeat gates.
-      if (staleStart) return;
-      observe?.(
-        captured,
-        data.hands.map((d) => d.points),
-        video.videoWidth / video.videoHeight,
-        data.anchors,
-      );
-      current = {
-        ...current,
-        hands: sequence.push(captured, data.hands),
-        anchors: data.anchors,
-        pose: gate?.push(captured, data.poses),
-      };
-      report(current);
-    };
+    worker.onmessage = ({ data }: { data: Reply }) => receive(data);
     listen();
   } catch {
     fail();

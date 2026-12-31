@@ -1,16 +1,15 @@
 "use client";
-import { useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
-  ArrowRight,
+  SlidersHorizontal,
+  Copy,
+  Check,
   AudioLines,
   BookOpen,
   BookMarked,
   ChevronDown,
   FileAudio,
   Globe,
-  Hand,
-  Headphones,
-  Info,
   MessageSquareText,
   Play,
   ShieldCheck,
@@ -28,6 +27,7 @@ import { CallCheck, OutputSelect } from "./call-check";
 import { useAudio } from "./use-audio";
 import { Dictation, useDictation } from "./dictation";
 import { Dictionary } from "./dictionary";
+import { CameraSettings, defaults } from "./settings";
 import { CameraPanel } from "./camera";
 
 export function Translator({ speech }: { speech: boolean }) {
@@ -38,6 +38,16 @@ export function Translator({ speech }: { speech: boolean }) {
   const message = history.at(-1)!;
   const [sample, setSample] = useState<File | null>(null);
   const [badFile, setBadFile] = useState(false);
+  const settings = useRef<HTMLDialogElement>(null);
+  const [options, change] = useState(defaults);
+  const [configuring, configure] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [copied, copiedMessage] = useState("");
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => copiedMessage(""), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const help = useRef<HTMLDialogElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -56,6 +66,20 @@ export function Translator({ speech }: { speech: boolean }) {
   const mic = useDictation();
   const blocked = outputBlocked || mic.active;
   const guide = () => help.current?.showModal();
+  function toggleMute() {
+    if (mic.active) mic.clear();
+    mute();
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(message);
+      copiedMessage(message);
+    } catch {
+      editor.current?.focus();
+      editor.current?.select();
+      copiedMessage("");
+    }
+  }
   function importFile(event: ChangeEvent<HTMLInputElement>) {
     const clip = event.target.files?.[0];
     if (!clip) return;
@@ -129,10 +153,7 @@ export function Translator({ speech }: { speech: boolean }) {
             <button
               className="mute"
               aria-pressed={muted}
-              onClick={() => {
-                if (mic.active) mic.clear();
-                mute();
-              }}
+              onClick={toggleMute}
               aria-label={muted ? t.unmute : t.mute}
             >
               {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
@@ -152,15 +173,28 @@ export function Translator({ speech }: { speech: boolean }) {
       <main className="wrap">
         <div className="title flex justify-between items-center">
           <h1>{t.title}</h1>
-          <div className="pair">
-            <Hand size={18} />
-            UzSL · Beta
-            <ArrowRight size={17} />
-            {t.uzbek}
-          </div>
+          <button
+            className="secondary settings-open"
+            aria-label={t.settings}
+            aria-haspopup="dialog"
+            disabled={busy || mic.active}
+            onClick={() => {
+              settings.current?.showModal();
+              configure(true);
+            }}
+          >
+            <SlidersHorizontal size={18} />
+            <span>{t.settings}</span>
+          </button>
         </div>
         <div className="workspace">
-          <CameraPanel t={t} message={message} edit={edit} />
+          <CameraPanel
+            options={options}
+            change={change}
+            t={t}
+            message={message}
+            edit={edit}
+          />
           <div className="right">
             <section className="panel editor">
               <div className="row">
@@ -191,6 +225,7 @@ export function Translator({ speech }: { speech: boolean }) {
               </div>
               <div className="entry">
                 <textarea
+                  ref={editor}
                   lang="uz"
                   value={message}
                   maxLength={500}
@@ -208,102 +243,55 @@ export function Translator({ speech }: { speech: boolean }) {
                 />
               </div>
               <div className="flex gap-3">
+                {!speech && (
+                  <button
+                    className="primary grow"
+                    disabled={!message.trim()}
+                    onClick={copy}
+                  >
+                    {message && copied === message ? (
+                      <Check size={20} />
+                    ) : (
+                      <Copy size={18} />
+                    )}
+                    <span aria-live="polite">
+                      {message && copied === message ? t.copied : t.copy}
+                    </span>
+                  </button>
+                )}
                 <button
-                  className="primary grow"
+                  className={
+                    speech ? "primary grow" : "secondary speech-disabled"
+                  }
+                  aria-label={t.speak}
+                  title={speech ? t.speak : t.noSpeech}
                   disabled={blocked || !speech || !message.trim()}
                   onClick={() => confirmation.current?.showModal()}
                 >
                   <Volume2 size={20} />
-                  {t.speak}
+                  {speech && t.speak}
                 </button>
-                <button
-                  className="secondary stop"
-                  title={t.stop}
-                  aria-label={t.stop}
-                  disabled={!busy}
-                  onClick={() => player.stop()}
-                >
-                  <Square size={17} fill="currentColor" />
-                </button>
-              </div>
-              <div className="note">
-                <Info size={15} />
-                {speech ? t.authorize : t.noSpeech}
-              </div>
-            </section>
-            <section className="panel devices">
-              <div className="row">
-                <span className="tile">
-                  <Headphones size={21} />
-                </span>
-                <h2>{t.output}</h2>
-              </div>
-              <div className="device-row flex gap-3">
-                <OutputSelect audio={audio} t={t} />
-                <button
-                  className="test"
-                  title={t.tone}
-                  disabled={blocked}
-                  onClick={() => void player.play(testTone)}
-                >
-                  <AudioLines size={19} />
-                  {t.test}
-                </button>
-              </div>
-              {!supported ? (
-                <p className="notice">{t.fallback}</p>
-              ) : !picker && !list.length ? (
-                <p className="notice">{t.labels}</p>
-              ) : null}
-              <input
-                type="file"
-                ref={file}
-                accept="audio/*"
-                hidden
-                onChange={importFile}
-              />
-              {!sample ? (
-                <button
-                  className="upload"
-                  onClick={() => file.current?.click()}
-                >
-                  <Upload size={18} />
-                  {t.file}
-                </button>
-              ) : (
-                <div className="row sample">
-                  <FileAudio size={18} />
-                  <span className="truncate">{sample.name}</span>
+                {speech && (
                   <button
-                    className="icon ml-auto"
-                    title={t.play}
-                    aria-label={t.play}
-                    disabled={blocked}
-                    onClick={() => void player.play(() => sample)}
+                    className="secondary stop"
+                    title={t.stop}
+                    aria-label={t.stop}
+                    disabled={!busy}
+                    onClick={() => player.stop()}
                   >
-                    <Play size={19} />
+                    <Square size={17} fill="currentColor" />
                   </button>
-                  <button
-                    className="icon"
-                    aria-label={t.remove}
-                    title={t.remove}
-                    onClick={() => {
-                      player.stop("idle");
-                      setSample(null);
-                    }}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              )}
-              {badFile && (
-                <p className="notice" role="alert">
-                  {t.fileError}
-                </p>
-              )}
-              <div role="status" className="feedback">
-                {status !== "idle" && t[status]}
+                )}
               </div>
+              {!configuring &&
+                (status === "removed" ||
+                  status === "speechError" ||
+                  status === "routeError" ||
+                  status === "failed") && (
+                  <div role="status" className="feedback">
+                    {t[status]}
+                  </div>
+                )}
             </section>
           </div>
         </div>
@@ -315,6 +303,116 @@ export function Translator({ speech }: { speech: boolean }) {
           <CallCheck audio={audio} t={t} micActive={mic.active} />
         </footer>
       </main>
+      <dialog
+        ref={settings}
+        className="settings-dialog"
+        aria-labelledby="settings-title"
+        onClose={() => {
+          configure(false);
+          if (busy) player.stop();
+        }}
+      >
+        <div className="row settings-heading">
+          <SlidersHorizontal size={21} />
+          <h2 id="settings-title">{t.settings}</h2>
+          <button
+            className="icon ml-auto settings-close"
+            aria-label={t.close}
+            onClick={() => settings.current?.close()}
+          >
+            <X size={21} />
+          </button>
+        </div>
+        <CameraSettings t={t} options={options} change={change} />
+        <section className="devices" aria-labelledby="output-title">
+          <div className="row">
+            <h3 id="output-title">{t.output}</h3>
+            <button
+              className="icon ml-auto stop"
+              title={t.stop}
+              aria-label={t.stop}
+              disabled={!busy}
+              onClick={() => player.stop()}
+            >
+              <Square size={17} fill="currentColor" />
+            </button>
+            <button
+              className="icon"
+              aria-pressed={muted}
+              title={muted ? t.unmute : t.mute}
+              aria-label={muted ? t.unmute : t.mute}
+              onClick={toggleMute}
+            >
+              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+            </button>
+          </div>
+          <div className="device-row flex gap-3">
+            <OutputSelect audio={audio} t={t} />
+            <button
+              className="test"
+              title={t.tone}
+              disabled={blocked}
+              onClick={() => void player.play(testTone)}
+            >
+              <AudioLines size={19} />
+              {t.test}
+            </button>
+          </div>
+          {!supported ? (
+            <p className="notice">{t.fallback}</p>
+          ) : !picker && !list.length ? (
+            <p className="notice">{t.labels}</p>
+          ) : null}
+          <input
+            type="file"
+            ref={file}
+            accept="audio/*"
+            hidden
+            onChange={importFile}
+          />
+          {!sample ? (
+            <button className="upload" onClick={() => file.current?.click()}>
+              <Upload size={18} />
+              {t.file}
+            </button>
+          ) : (
+            <div className="row sample">
+              <FileAudio size={18} />
+              <span className="truncate">{sample.name}</span>
+              <button
+                className="icon ml-auto"
+                title={t.play}
+                aria-label={t.play}
+                disabled={blocked}
+                onClick={() => void player.play(() => sample)}
+              >
+                <Play size={19} />
+              </button>
+              <button
+                className="icon"
+                aria-label={t.remove}
+                title={t.remove}
+                onClick={() => {
+                  player.stop("idle");
+                  setSample(null);
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
+          {badFile && (
+            <p className="notice" role="alert">
+              {t.fileError}
+            </p>
+          )}
+          <div role="status" className="feedback">
+            {status !== "idle" && t[status]}
+          </div>
+
+          {!speech && <div className="note">{t.noSpeech}</div>}
+        </section>
+      </dialog>
       <dialog ref={help} aria-labelledby="guide">
         <div className="row">
           <h2 id="guide">{t.guide}</h2>
@@ -327,6 +425,10 @@ export function Translator({ speech }: { speech: boolean }) {
           </button>
         </div>
         <p>{t.modelHint}</p>
+        {options.uzsl && (
+          <p>{options.continuous ? t.streamInstruction : t.uzInstruction}</p>
+        )}
+        {options.uzsl && options.contextual && <p>{t.contextOn}</p>}
         <ol>
           {[t.step1, t.dictationHelp, t.step2, t.step3, t.step4].map((line) => (
             <li key={line}>{line}</li>

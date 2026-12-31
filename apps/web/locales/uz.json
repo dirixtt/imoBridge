@@ -20,7 +20,7 @@
   "lost": "Kamera uzildi. Ulanish va ruxsatlarni tekshiring.",
   "insecure": "Kamera uchun HTTPS yoki localhost orqali oching.",
   "unsupported": "Kamera uchun Chrome yoki Edge brauzeridan foydalaning.",
-  "trackingError": "Qo‘l kuzatuvi ishlamadi. MediaPipe fayllarini tekshiring va kamerani qayta yoqing.",
+  "trackingError": "Qo‘llar kuzatilmadi. Kamerani qayta yoqing yoki boshqa brauzerda sinang.",
   "waiting": "Qo‘l kuzatuvi yuklanmoqda…",
   "hidden": "Kuzatuv to‘xtatildi. Oynalarni yonma-yon oching.",
   "privacy": "Video faqat qurilmangizda qayta ishlanadi",
@@ -28,7 +28,7 @@
   "mirror": "Akslantirish",
   "prediction": "Qo‘l holatini aniqlash",
   "noModel": "Model yuklanmagan",
-  "modelHint": "UzSL rejimida bitta ishorani ko‘rsating va qo‘llaringizni kadrdan chiqaring. Shaxsiy ishoralar bo‘limida yetti holatga ibora tayinlash mumkin.",
+  "modelHint": "Kamerani yoqing. Sozlamalarda ishora rejimini va audio chiqishini tanlang.",
   "message": "Xabar matni",
   "typed": "Qo‘lda kiritilgan matn",
   "placeholder": "Xabaringizni shu yerga yozing…",
@@ -192,7 +192,7 @@
   "uzslStatus": {
     "direction": "Harakat yo‘nalishi tasdiqlanmadi. Lug‘atdagi namunani tekshiring.",
     "sequence": "Ishora bosqichlari mos kelmadi. Harakatni boshidan oxirigacha ko‘rsating.",
-    "framing": "Yuzingiz va ikkala yelkangiz ko‘rinishi uchun kameradan biroz uzoqlashing.",
+    "framing": "Yuz va ikkala yelka kadrda bo‘lsin.",
     "loading": "UzSL modeli yuklanmoqda…",
     "failure": "Model yuklanmadi. Internetni tekshiring.",
     "ready": "Tayyor. Bitta ishorani ko‘rsating.",
@@ -217,5 +217,20 @@
   "uzUnverified": "Moslik tasdiqlanmadi. Harakatni ro‘yxatdagi namuna bilan solishtiring.",
   "uzWaiting": "Harakatni davom ettiring. Dastlabki baho uchun qo‘l kamida 4 kadrda ko‘rinishi kerak.",
   "uzReset": "Ishorani qayta boshlash",
-  "uzChoose": "So‘zni qo‘lda qo‘shish"
+  "uzChoose": "So‘zni qo‘lda qo‘shish",
+  "settings": "Sozlamalar",
+  "recognition": "Ishoralarni aniqlash",
+  "diagnostics": "Kamera tezligi",
+  "useSingle": "Bittadan aniqlash",
+  "useHands": "Faqat qo‘llar",
+  "copy": "Nusxalash",
+  "copied": "Nusxalandi",
+  "uzslFailure": {
+    "model": "UzSL fayli yuklanmadi yoki tekshiruvdan o‘tmadi.",
+    "context": "Yuz va yelka modeli yuklanmadi.",
+    "boundary": "Ketma-ket ishoralar modeli yuklanmadi.",
+    "runtime": "UzSL ishga tushmadi. Qayta urining yoki boshqa brauzerda oching.",
+    "unsupported": "Brauzerni yangilang va sahifani HTTPS orqali oching.",
+    "inference": "Aniqlash to‘xtadi. Qayta urining."
+  }
 }

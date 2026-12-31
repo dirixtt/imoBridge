@@ -21,7 +21,6 @@ button,
 .language,
 .device,
 .row,
-.pair,
 .status,
 .fps,
 .note,
@@ -130,18 +129,6 @@ h1 {
   letter-spacing: -1.25px;
   font-weight: 790;
   line-height: 1.35;
-}
-.pair {
-  color: #485972;
-  font-weight: 650;
-  gap: 10px;
-}
-.pair svg:first-child {
-  color: var(--blue);
-}
-.pair svg:nth-child(2) {
-  color: #8896ae;
-  margin-inline: 3px;
 }
 .workspace {
   display: grid;
@@ -310,49 +297,6 @@ h1 {
   font-variant-numeric: tabular-nums;
   background: #eef4ff;
   color: #294573;
-}
-.switches {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 73px;
-  padding: 0 25px;
-  border-bottom: 1px solid #e8edf5;
-  gap: 10px;
-}
-.switches button {
-  font-size: 14px;
-  color: #35455e;
-}
-.switches svg {
-  color: #61728d;
-}
-.switches i {
-  position: relative;
-  display: block;
-  margin-left: 4px;
-  width: 37px;
-  height: 22px;
-  background: #8998af;
-  border-radius: 99px;
-  flex: none;
-}
-.switches i:before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 3px;
-  border-radius: 50%;
-  height: 16px;
-  width: 16px;
-  background: white;
-  transition: transform 0.15s;
-}
-.switches [aria-checked="true"] i {
-  background: #2966f4;
-}
-.switches [aria-checked="true"] i:before {
-  transform: translateX(15px);
 }
 .prediction {
   padding: 21px 24px;
@@ -593,7 +537,6 @@ blockquote {
     grid-template-columns: 1.15fr 1fr;
     gap: 17px;
   }
-  .switches,
   .editor,
   .devices,
   .prediction {
@@ -601,12 +544,6 @@ blockquote {
   }
   .right {
     gap: 17px;
-  }
-  .switches button {
-    font-size: 13px;
-  }
-  .switches svg {
-    display: none;
   }
   .device select {
     padding-left: 14px;
@@ -616,9 +553,6 @@ blockquote {
   }
   .test {
     padding-inline: 13px;
-  }
-  .pair {
-    font-size: 13px;
   }
 }
 @media (max-width: 850px) {
@@ -633,9 +567,6 @@ blockquote {
   }
   .title {
     margin: 24px 0 18px;
-  }
-  .pair {
-    font-size: 12px;
   }
   header .wrap {
     height: 67px;
@@ -654,9 +585,6 @@ blockquote {
   .language span {
     display: none;
   }
-  .switches {
-    min-height: 62px;
-  }
   .prediction {
     padding-block: 15px;
   }
@@ -673,15 +601,7 @@ blockquote {
     width: 92%;
   }
   .title {
-    display: block;
     margin-top: 19px;
-  }
-  .pair {
-    margin-top: 6px;
-    gap: 6px;
-  }
-  .pair svg:first-child {
-    width: 15px;
   }
   .mute {
     font-size: 12px;
@@ -716,24 +636,8 @@ blockquote {
     min-height: 44px;
     font-size: 14px;
   }
-  .switches,
   .prediction {
     padding-inline: 14px;
-  }
-  .switches button {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .switches i {
-    width: 32px;
-    height: 20px;
-  }
-  .switches i:before {
-    width: 14px;
-    height: 14px;
-  }
-  .switches [aria-checked="true"] i:before {
-    transform: translateX(12px);
   }
   footer {
     flex-direction: column-reverse;
@@ -797,12 +701,6 @@ blockquote {
   }
   .row {
     gap: 6px;
-  }
-  .switches {
-    padding-inline: 9px;
-  }
-  .switches button {
-    font-size: 11px;
   }
   .brand {
     font-size: 18px;
@@ -1382,7 +1280,7 @@ footer button:disabled {
 .uz-modes {
   display: flex;
   gap: 4px;
-  margin: 15px 22px 0;
+  margin: 10px 0;
   padding: 4px;
   border-radius: 13px;
   background: #eef3fb;
@@ -1401,18 +1299,12 @@ footer button:disabled {
   box-shadow: 0 1px 5px #10295120;
 }
 .uzsl .prediction {
-  padding: 15px 22px 6px;
+  padding: 15px 22px;
 }
 .uz-list {
   margin-left: auto;
   flex-shrink: 0;
   font-weight: 700;
-}
-.uz-instructions {
-  margin: 4px 22px 17px;
-  color: #465a77;
-  line-height: 1.45;
-  font-size: 13px;
 }
 .uz-dialog p {
   margin: 12px 0;
@@ -1449,10 +1341,6 @@ footer button:disabled {
   }
   .uzsl .tile {
     display: none;
-  }
-  .uz-modes,
-  .uz-instructions {
-    margin-inline: 14px;
   }
   .uz-mode,
   .uz-list {
@@ -1507,7 +1395,6 @@ footer button:disabled {
   order: -1;
   background: #f7faff;
   border-bottom: 1px solid #dbe5f8;
-  min-height: 120px;
   padding: 12px 18px;
   font-size: 13px;
   color: #142c57;
@@ -1557,15 +1444,9 @@ footer button:disabled {
 .uz-scores li:first-child i span {
   background: #235ded;
 }
-.uz-scores p {
-  color: #465a77;
-  font-size: 12px;
-  margin-top: 8px;
-}
 @media (max-width: 540px) {
   .uz-scores {
     padding: 10px 14px;
-    min-height: 165px;
   }
   .uz-scores ol {
     grid-template-columns: 1fr;
@@ -1589,37 +1470,6 @@ footer button:disabled {
   font-size: 13px;
 }
 
-.context-controls,
-.stream-control {
-  margin: 12px 18px 8px;
-  color: #33486c;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.context-controls label,
-.stream-control label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  color: #153870;
-  font-weight: 700;
-  cursor: pointer;
-}
-.context-controls input,
-.stream-control input {
-  width: 19px;
-  height: 19px;
-  accent-color: #1754d6;
-}
-.context-controls p,
-.stream-control p {
-  margin: 0;
-}
-
-.stream-control {
-  margin-top: 4px;
-}
 .stream-review {
   margin: 14px 18px;
   padding: 10px 14px;
@@ -1655,4 +1505,156 @@ footer button:disabled {
 .stream-review .uz-review {
   margin: 6px 0 0;
   padding: 0;
+}
+
+.speech-disabled:disabled {
+  color: #7a879f;
+}
+.model:empty,
+.feedback:empty {
+  display: none;
+}
+.uz-scores li,
+.stream-review li {
+  margin: 0;
+}
+.viewbar .fps {
+  min-height: 34px;
+  gap: 6px;
+}
+.viewbar .fps[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.live-controls p .test {
+  margin: 8px auto 0;
+}
+.title .settings-open {
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 14px;
+  flex: none;
+}
+.settings-open svg,
+.settings-heading > svg {
+  color: var(--blue);
+}
+.settings-dialog {
+  max-height: 90dvh;
+  width: min(460px, 94%);
+  padding: 0 24px 22px;
+  overscroll-behavior: contain;
+}
+.settings-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.settings-dialog h3 {
+  font-size: 15px;
+  font-weight: 750;
+}
+.settings-dialog .devices {
+  padding: 12px 0 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.settings-dialog .device-row {
+  margin: 8px 0 10px;
+}
+.settings-dialog .notice {
+  margin: 8px 0;
+}
+.settings-dialog .icon[aria-pressed="true"] {
+  color: #b52234;
+  background: #fff1f3;
+}
+.switches label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 650;
+  min-height: 46px;
+  padding: 5px 0;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.switches svg {
+  color: #546887;
+  flex: none;
+}
+.switches input {
+  appearance: none;
+  height: 24px;
+  width: 42px;
+  margin-left: auto;
+  flex: none;
+  border-radius: 20px;
+  cursor: pointer;
+  background: #7c8ba2;
+  padding: 3px;
+}
+.switches input:checked {
+  background: var(--blue);
+}
+.switches input::before {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  background: white;
+}
+.switches input:checked::before {
+  transform: translateX(18px);
+}
+.switches input:focus-visible {
+  outline: 3px solid #6794ff;
+  outline-offset: 3px;
+}
+@media (max-width: 540px) {
+  .settings-dialog {
+    padding: 0 16px 16px;
+  }
+  .settings-heading {
+    padding: 10px 0;
+  }
+  .title h1 {
+    font-size: 22px;
+    letter-spacing: -0.7px;
+  }
+  .title .settings-open {
+    font-size: 12px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .viewbar .fps {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .viewbar .fps svg:first-of-type {
+    display: none;
+  }
+  .settings-dialog .device-row {
+    gap: 6px;
+  }
+  .view {
+    min-height: clamp(275px, 79vw, 342px);
+  }
+}
+@media (max-width: 365px) {
+  .viewbar .fps span {
+    display: none;
+  }
+  .title .settings-open span {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .switches input {
+    appearance: auto;
+  }
 }

@@ -5,20 +5,24 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 ## [Test UzSL Beta](https://imobridge.vercel.app)
 
 1. Open **20 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
-2. Close the list, select **UzSL · Beta**, start the camera and wait for the ready message. Show one complete movement at a natural pace, then move both hands out of view for about half a second. If a hand stays visible, choose **Ishorani yakunlash** to check the sign now.
-3. A stable match adds one Uzbek dictionary title to the editable message. Compare the latest 12 recognized signs below the camera with your draft, edit it or undo mistakes. Clearing the draft, switching modes or stopping the camera clears the source strip. A possible dictionary match waits for **Matnga qo‘shish** or **O‘tkazib yuborish**. Without confirmation it leaves the text unchanged. Move your hands out of view between signs, including intentional repeats. Speech always requires a separate action.
+2. Close the list and press **Kamerani yoqish**. Recognition loads after camera access. Keep your face, shoulders and hands in view. A fresh page starts in UzSL Beta with sequence review, body references, landmarks and a mirrored preview enabled. The model sees unmirrored coordinates.
+3. Try **Salomlashish → Rahmat → Yordam**. Review the proposed words, tap any incorrect title to discard it, then choose **Matnga qo‘shish**. Compare the latest 12 accepted titles with the editable message. Use undo to restore an edit. Speech always requires a separate action. On the hosted demo, **Nusxalash** copies text to the clipboard.
 
-To try multiple signs with both hands still in view, enable **Ketma-ket ishoralar · sinov** before starting. Try **Salomlashish → Rahmat → Yordam**. The [local transition model](docs/uzsl-stream.md) looks for changes between signs. You can keep your hands in view and move directly into the next sign. The browser now checks several possible starting points together. Each sign can span up to 16 seconds. The three-sign check uses joined dictionary recordings. Performance on natural signing by new people remains unmeasured. Tap a wrong title to discard it, then choose **Matnga qo‘shish** to insert the remaining words in order. Repeat a word with **Ishorani takrorlash** before signing again or briefly lower both hands out of frame. Opening a dialog pauses analysis and clears unconfirmed titles, as does manually pausing or switching modes. The preview stays live behind the dialog. After closing it, start the sign again. See [rolling sign review and limitations](docs/uzsl-stream.md).
+Open **Sozlamalar** (sliders) to change modes, select personal gestures, adjust the overlay or choose an audio output. Tap the FPS indicator during tracking to view camera diagnostics. Opening a dialog pauses analysis and clears unconfirmed titles. The preview stays live. Closing the dialog keeps the draft. Start the sign again after closing.
+
+**Ketma-ket ishoralar · sinov** uses a [local transition model](docs/uzsl-stream.md) to check several possible starting points together. You can keep your hands in view and move directly into the next sign. Each sign can span up to 16 seconds. The three-sign check uses joined dictionary recordings. Performance on natural signing by new people remains unmeasured. Repeat a word with **Ishorani takrorlash** before signing again or briefly lower both hands out of frame.
+
+For isolated signs, turn off **Ketma-ket ishoralar · sinov**. Show a complete movement and move your hands out of view for about half a second or choose **Ishorani yakunlash**. In isolated hands-only mode, stable matches can enter the draft directly. Check the text before using it.
 
 Keep both palms inside the frame where possible. The [hand tracker](docs/camera-performance.md) can recheck a fast entry at the edge in hands-only UzSL mode. Brief losses of tracking can still interrupt a sign.
 
-For the opt-in **Yuz va yelka · sinov** model, keep your face and shoulders in frame. Five green reference points locate the hands relative to the signer. Confirm a suggestion to insert it. This mode uses additional CPU and may reduce FPS. Uncheck it for the original hand model. See [context model and evidence](docs/uzsl-context.md).
+For the **Yuz va yelka · sinov** model, keep your face and shoulders in frame. Five green reference points locate the hands relative to the signer. Confirm a suggestion to insert it. This mode uses additional CPU and may reduce FPS. Uncheck it for the original hand model. See [context model and evidence](docs/uzsl-context.md).
 
 The [updated models](docs/uzsl-variants.md) learn two forms of **Tanishmoq** from the dictionary. Both UzSL modes [check direction and movement order](docs/uzsl-phases.md) before proposing a word. If the direction or sequence is unconfirmed, compare with the dictionary and show the sign from beginning to end.
 
 The panel below the video shows three live estimates and a final ranking including the other class. Scores can be high even for a rejected motion. Choose a word manually when offered. A manual pick edits the draft without changing the recognized word history.
 
-If signing feels slow, compare input, preview and analysis FPS under the camera. In hands-only UzSL mode, the app can run fewer full checks after a second without hands in a still scene. The panel explains when this is happening. Compare rates again while moving a visible hand. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.
+If signing feels slow, tap FPS to compare input, preview and analysis rates. In hands-only UzSL mode, the app can run fewer full checks after a second without hands in a still scene. The panel explains when this is happening. Compare rates again while moving a visible hand. Below 8 analysis FPS, [camera diagnostics](docs/camera-performance.md) also show the time spent preparing frames and tracking hands. Only local aggregate timings appear on screen.
 
 See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
 
@@ -40,7 +44,7 @@ npm run dev
 Open http://127.0.0.1:3000 in the same computer's browser. Keep that terminal open. Stop with Ctrl+C. No account, database, CUDA, driver or Azure key required. Only dictation needs a microphone. Use a secure context for camera and output selection. The scripts bind to loopback only.
 
 - Type into **Xabar matni**. Use the undo arrow to restore an edit or a cleared message. The interface language selector does not translate text.
-- In **Ovoz chiqishi**, choose a known output and press **Sinash** for a short low-level tone. Import your own authorized audio file up to 10 MiB via **«Salom» audiosini yuklash** and press its play button. The square stops all app playback. **Ovozni o‘chirish** cancels and mutes it. The file is independent of the editor.
+- In **Sozlamalar → Ovoz chiqishi**, choose a known output and press **Sinash** for a short low-level tone. Import your own authorized audio file up to 10 MiB via **«Salom» audiosini yuklash** and press its play button. The square stops all app playback. **Ovozni o‘chirish** cancels and mutes it. The file is independent of the editor.
 - **Kamerani yoqish** requests only video. Check landmark overlay, mirroring, pause/resume and stop. If a meeting owns the camera, turn off meeting video. Keep windows side by side. A denied camera does not disable text or audio.
 - Windows call routing and the separate remote acceptance steps are in [the hardware checklist](docs/call-tests.md). A browser cannot create a virtual microphone.
 
@@ -52,7 +56,7 @@ The catalog and videos are excluded from Git. With permission from [SHAROIT PLYU
 
 ## Personal gestures
 
-1. Choose **Shaxsiy ishoralar** and open **7 ta holat** under the camera. Enter your own phrase next to any pose, for example “Salom” for an open palm, and press **Saqlash**. This is a personal shortcut. No linguistic meaning is preassigned. An empty field leaves only the symbol. Changes stay in the tab until reload.
+1. Choose **Sozlamalar → Shaxsiy ishoralar**, close settings and open **7 ta holat** under the camera. Enter your own phrase next to any pose, for example “Salom” for an open palm, and press **Saqlash**. This is a personal shortcut. No linguistic meaning is preassigned. An empty field leaves only the symbol. Changes stay in the tab until reload.
 2. Click **Kamerani yoqish** and hold one hand clearly in view. The seven supported poses are listed in the dialog. If recognition is uncertain, improve lighting, move your other hand away and hold still.
 3. Review the suggestion. Choose **Matnga qo‘shish** to append the phrase or **Rad etish** to dismiss. Lower the hand out of view before repeating or choose **Takrorlash**. The editor is always available. Speech requires a separate confirmation.
 

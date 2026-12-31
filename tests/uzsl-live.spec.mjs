@@ -99,15 +99,14 @@ test("a mismatched boundary model blocks rolling review only", async ({
   );
   await page.goto("/");
   const toggle = page.locator(".stream-control input");
-  await toggle.check();
+  await expect(toggle).toBeChecked();
   await page.locator(".intro button").click();
   await expect(page.locator('[data-phase="failure"]')).toBeVisible({
     timeout: 60000,
   });
-  await page.locator(".live-controls .secondary").click();
-  await toggle.uncheck();
-  await page.locator(".intro button").click();
-  await expect(page.locator('[data-phase="ready"]')).toBeVisible({
+  await page.locator(".use-single").click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator('[data-phase="framing"]')).toBeVisible({
     timeout: 60000,
   });
   await page.locator(".live-controls .secondary").click();

@@ -1,3 +1,4 @@
+import { recognition } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 import { palm } from "./palm-fixture.mjs";
 
@@ -139,7 +140,9 @@ test("the camera explains a quiet scene and returns to full checks for a station
       }
     };
   });
+  await recognition(page);
   await page.locator(".intro button").click();
+  await page.locator(".fps").click({ timeout: 45000 });
   const rates = page.locator(".camera-rates");
   await expect(rates).toContainText("Без рук и движения", { timeout: 45000 });
   expect(await rates.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(

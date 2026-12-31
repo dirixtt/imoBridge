@@ -1,14 +1,17 @@
+import { recognition, openSettings, closeSettings } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 import { testTone } from "../packages/audio/playback.ts";
 // All devices and audio clips are synthetic. The worker, WASM and HTML playback run in Chromium.
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Model yuklanmagan")).toBeVisible();
+  await expect(page.getByText("Model yuklanmagan")).toHaveCount(0);
+  await expect(page.locator("[data-phase=off]")).toBeEmpty();
 });
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 test("video-only synthetic camera, real CPU tracking, pause, resume, revoke and release", async ({
   page,
 }) => {
+  await recognition(page);
   const tasks = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
@@ -40,6 +43,7 @@ test("video-only synthetic camera, real CPU tracking, pause, resume, revoke and 
     await page.locator(".fps").innerText(),
   );
   expect(await page.evaluate(() => window.constraints.audio)).toBe(false);
+  await page.locator(".fps").click();
   await expect(page.locator(".camera-rates")).toHaveText(
     /Video \d+ FPS.*Ko‘rish \d+ FPS.*Tahlil \d+ FPS.*\d+ ms/,
   );
@@ -79,6 +83,7 @@ test("denial leaves typing, undo, tone and local sample usable", async ({
   await button(page, "Bekor qilish").click();
   await expect(input).toHaveValue("Salom");
   await expect(button(page, "Ovoz chiqarib o‘qish")).toBeDisabled();
+  await openSettings(page);
   await button(page, "Sinash").click();
   await expect(page.getByText("Ijro tugadi")).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
@@ -93,7 +98,7 @@ test("denial leaves typing, undo, tone and local sample usable", async ({
     HTMLMediaElement.prototype.play = function () {
       this.addEventListener(
         "playing",
-        () => document.querySelector(".stop").click(),
+        () => document.querySelector(".settings-dialog .stop").click(),
         { once: true },
       );
       return play.call(this);
@@ -101,12 +106,13 @@ test("denial leaves typing, undo, tone and local sample usable", async ({
   });
   await button(page, "Audioni ijro etish").click();
   await expect(page.getByText("Ijro to‘xtatildi")).toBeVisible();
-  await button(page, "Ovozni o‘chirish").click();
+  await button(page.locator(".settings-dialog"), "Ovozni o‘chirish").click();
   await expect(button(page, "Sinash")).toBeDisabled();
-  await button(page, "Ovozni yoqish").click();
+  await button(page.locator(".settings-dialog"), "Ovozni yoqish").click();
   await expect(button(page, "Sinash")).toBeEnabled();
 });
 test("explicit synthetic sink, unplug and reselect", async ({ page }) => {
+  await openSettings(page);
   const output = page.locator(".device select");
   await expect(output.locator("option").nth(1)).toBeAttached();
   await output.selectOption({ index: 1 });
@@ -130,8 +136,10 @@ test("unsupported selection, responsive layout and translations", async ({
     }),
   );
   await page.reload();
+  await openSettings(page);
   await expect(page.locator(".device select")).toBeDisabled();
   await expect(page.getByText(/Faqat standart/)).toBeVisible();
+  await closeSettings(page);
   for (const width of [320, 390, 768, 1024, 1366]) {
     await page.setViewportSize({ width, height: 768 });
     for (const locale of ["ru", "en", "uz"]) {
@@ -183,7 +191,9 @@ test("a generated 1 FPS input is diagnosed and a stalled feed drops to zero", as
       return stream;
     };
   });
+  await recognition(page);
   await page.locator(".intro button").click();
+  await page.locator(".fps").click();
   const rates = page.locator(".camera-rates");
   await expect(rates).toHaveText(
     /Вход 1 FPS.*Просмотр 1 FPS.*Анализ 1 FPS.*Мало входящих кадров/,

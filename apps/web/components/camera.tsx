@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Activity,
-  FlipHorizontal2,
+  ChevronDown,
   LockKeyhole,
   Pause,
   Play,
-  ScanLine,
   Square,
   Video,
 } from "lucide-react";
@@ -20,6 +19,7 @@ import { Uzsl, type Observe } from "./uzsl";
 import { Gestures } from "./gestures";
 import { handOverlay } from "@bridge/vision/overlay";
 import type { Words } from "@/locales";
+import type { Preferences } from "./settings";
 import { HandArt } from "./hand";
 
 type Summary = Omit<Tracking, "hands" | "anchors"> & { count: number };
@@ -63,7 +63,11 @@ export function CameraPanel({
   t,
   message,
   edit,
+  options,
+  change,
 }: {
+  options: Preferences;
+  change: (next: Preferences) => void;
   t: Words;
   message: string;
   edit: (value: string) => void;
@@ -72,15 +76,20 @@ export function CameraPanel({
   const layer = useRef<HTMLCanvasElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const tracker = useRef<ReturnType<typeof trackVideo> | null>(null);
-  const [continuous, setContinuous] = useState(false);
-  const [contextual, setContextual] = useState(false);
-  const [uzsl, selectUzsl] = useState(true);
+  const { uzsl, continuous, mirror, overlay } = options;
+  const contextual = uzsl && options.contextual;
+  const [details, showDetails] = useState(false);
   const receiver = useRef<Observe | null>(null);
   const attempt = useRef(0);
   const [state, setState] = useState<CameraState>("off");
-  const [mirror, setMirror] = useState(true),
-    [overlay, setOverlay] = useState(true);
   const [metrics, report] = useState(loading);
+  // A new tracker must report its own readiness before the model can start.
+  const mode = uzsl ? (contextual ? "context" : "uzsl") : "personal";
+  const [trackedMode, setTrackedMode] = useState(mode);
+  if (mode !== trackedMode) {
+    setTrackedMode(mode);
+    report(loading);
+  }
   const [hidden, setHidden] = useState(false);
   const [ratio, setRatio] = useState(4 / 3);
   const [suspended, setSuspended] = useState(false);
@@ -133,7 +142,7 @@ export function CameraPanel({
       },
       (time, hands, aspect, anchors) =>
         receiver.current?.(time, hands, aspect, anchors),
-      uzsl ? (contextual ? "context" : "uzsl") : "personal",
+      mode,
     );
     tracker.current = session;
     return () => {
@@ -142,17 +151,10 @@ export function CameraPanel({
         tracker.current = null;
       }
     };
-  }, [active, uzsl, contextual]);
-  function changeMode(next: boolean) {
-    if (uzsl === next) return;
-    report(loading);
-    setContextual(false);
-    setContinuous(false);
-    selectUzsl(next);
-  }
+  }, [active, mode]);
   useEffect(() => {
     tracker.current?.enable(analyzing);
-  }, [analyzing, active, uzsl, contextual]);
+  }, [analyzing, active, mode]);
   async function start() {
     if (!window.isSecureContext) return stop("insecure");
     if (!navigator.mediaDevices?.getUserMedia) return stop("unsupported");
@@ -237,15 +239,24 @@ export function CameraPanel({
             <i className={state === "live" ? "on" : ""} />
             {isError ? t.off : t[state]}
           </span>
-          <span className="fps">
-            {analyzing && metrics.status === "ready" && (
-              <span>
-                {t.handsCount} {metrics.count}/2
-              </span>
-            )}
-            <Activity size={16} />
-            {analyzing ? (metrics.fps ?? "—") : "—"} FPS
-          </span>
+          {active && (
+            <button
+              className="fps"
+              aria-label={t.diagnostics}
+              aria-expanded={details}
+              disabled={!analyzing || !metrics.rates}
+              onClick={() => showDetails(!details)}
+            >
+              {analyzing && metrics.status === "ready" && (
+                <span>
+                  {t.handsCount} {metrics.count}/2
+                </span>
+              )}
+              <Activity size={16} />
+              {analyzing ? (metrics.fps ?? "—") : "—"} FPS
+              <ChevronDown size={14} />
+            </button>
+          )}
         </div>
         {!active && !opening && (
           <div className="intro flex flex-col items-center">
@@ -277,6 +288,16 @@ export function CameraPanel({
                   : metrics.status === "failure"
                     ? t.trackingError
                     : t.waiting}
+                {!hidden && metrics.status === "failure" && contextual && (
+                  <button
+                    className="test"
+                    onClick={() => {
+                      change({ ...options, contextual: false });
+                    }}
+                  >
+                    {t.useHands}
+                  </button>
+                )}
               </p>
             )}
             <div className="flex gap-3 justify-center">
@@ -298,7 +319,7 @@ export function CameraPanel({
           </div>
         )}
       </div>
-      {analyzing && metrics.rates && (
+      {details && analyzing && metrics.rates && (
         <div className="camera-rates">
           <span>
             {t.inputRate} <b>{metrics.rates.received ?? "—"}</b> FPS
@@ -347,81 +368,20 @@ export function CameraPanel({
           )}
         </div>
       )}
-      <div className="switches">
-        <button
-          role="switch"
-          aria-checked={overlay}
-          onClick={() => setOverlay(!overlay)}
-        >
-          <ScanLine size={18} />
-          {contextual ? t.contextOverlay : t.overlay}
-          <i />
-        </button>
-        <button
-          role="switch"
-          aria-checked={mirror}
-          onClick={() => setMirror(!mirror)}
-        >
-          <FlipHorizontal2 size={18} />
-          {t.mirror}
-          <i />
-        </button>
-      </div>
-      <div className="uz-modes" role="group" aria-label={t.prediction}>
-        <button
-          className="uz-mode"
-          aria-pressed={uzsl}
-          onClick={() => changeMode(true)}
-        >
-          UzSL · Beta
-        </button>
-        <button
-          className="uz-mode"
-          aria-pressed={!uzsl}
-          onClick={() => changeMode(false)}
-        >
-          {t.signs}
-        </button>
-      </div>
       {uzsl && (
-        <>
-          <div className="context-controls">
-            <label>
-              <input
-                type="checkbox"
-                checked={contextual}
-                onChange={(e) => {
-                  report(loading);
-                  setContextual(e.target.checked);
-                }}
-              />
-              {t.contextTitle}
-            </label>
-            <p>{contextual ? t.contextOn : t.contextOff}</p>
-          </div>
-          <div className="stream-control">
-            <label>
-              <input
-                type="checkbox"
-                checked={continuous}
-                onChange={(e) => setContinuous(e.target.checked)}
-              />
-              {t.streamTitle}
-            </label>
-            <p>{continuous ? t.streamHelp : t.streamOff}</p>
-          </div>
-          <Uzsl
-            key={String(contextual) + String(continuous)}
-            continuous={continuous}
-            contextual={contextual}
-            t={t}
-            sessionOpen={active && metrics.status === "ready"}
-            active={analyzing && metrics.status === "ready"}
-            receiver={receiver}
-            message={message}
-            edit={edit}
-          />
-        </>
+        <Uzsl
+          useSingle={() => change({ ...options, continuous: false })}
+          useHands={() => change({ ...options, contextual: false })}
+          key={String(contextual) + String(continuous)}
+          continuous={continuous}
+          contextual={contextual}
+          t={t}
+          sessionOpen={active && metrics.status === "ready"}
+          active={analyzing && metrics.status === "ready"}
+          receiver={receiver}
+          message={message}
+          edit={edit}
+        />
       )}
       <Gestures
         personal={!uzsl}

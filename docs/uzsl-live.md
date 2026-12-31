@@ -1,8 +1,8 @@
 # UzSL Beta · isolated dictionary titles
 
-This mode is a research preview. It attempts one dictionary title per movement, preserves editable text and never triggers speech. Keep hands out of view briefly between signs. Use the list under the camera for the 20 exact labels and demonstration links. Salomlashish is the dictionary title. It has no automatic mapping to the phrase Salom.
+For isolated review, turn off **Sozlamalar → Ketma-ket ishoralar · sinov**. This mode is a research preview. It attempts one dictionary title per movement, preserves editable text and never triggers speech. Keep hands out of view briefly between signs. Use the list under the camera for the 20 exact labels and demonstration links. Salomlashish is the dictionary title. It has no automatic mapping to the phrase Salom.
 
-The optional [face and shoulders model](uzsl-context.md) has a separate contract and always requires confirmation. The remaining sections describe the default hand model.
+The [face and shoulders model](uzsl-context.md) has a separate contract and always requires confirmation. The remaining sections describe the hands-only model. Disable **Yuz va yelka · sinov** to select it.
 
 ## Runtime
 

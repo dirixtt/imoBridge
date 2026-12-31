@@ -1,21 +1,41 @@
 // Single-threaded, same-origin CPU inference. Accept only the pinned release.
 importScripts("/uzsl/ort.wasm.min.js");
 let session, phases, boundaries, maxBatch;
-async function load(contract, expected) {
+// A fresh browser needs several small pinned files. Retry one interrupted
+// download or corrupt cache entry without ever accepting unverified bytes.
+async function download(contract, stage) {
   const { sha256, shape } = contract;
   if (!/^[0-9a-f]{64}$/.test(sha256) || shape.join() !== "1,24,2,43")
     throw Error();
-  const res = await fetch("/uzsl/" + sha256 + ".onnx", { redirect: "error" });
-  if (!res.ok) throw Error();
-  const bytes = await res.arrayBuffer();
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  if (
-    Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("") !==
-    sha256
-  )
-    throw Error();
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.wasmPaths = self.location.origin + "/uzsl/";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch("/uzsl/" + sha256 + ".onnx", {
+        signal: controller.signal,
+        redirect: "error",
+        cache: attempt ? "reload" : "default",
+      });
+      if (!res.ok) throw Error();
+      const bytes = await res.arrayBuffer();
+      const digest = new Uint8Array(
+        await crypto.subtle.digest("SHA-256", bytes),
+      );
+      if (
+        Array.from(digest, (n) => n.toString(16).padStart(2, "0")).join("") ===
+        sha256
+      )
+        return bytes;
+    } catch {
+      // All paths below fail closed after the second attempt.
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!attempt) await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  throw Object.assign(Error(), { stage });
+}
+async function load(bytes, expected) {
   const model = await ort.InferenceSession.create(bytes, {
     executionProviders: ["wasm"],
   });
@@ -92,9 +112,18 @@ self.onmessage = async ({ data }) => {
       )
         throw Error();
       maxBatch = data.load.maxBatch;
-      session = await load(data.load, "logits,similarity");
-      if (data.phases) phases = await load(data.phases, "order");
-      if (data.boundary) boundaries = await load(data.boundary, "starts");
+      if (!self.crypto?.subtle || typeof WebAssembly !== "object")
+        throw Object.assign(Error(), { stage: "unsupported" });
+      const [main, order, starts] = await Promise.all([
+        download(data.load, data.contextual ? "context" : "model"),
+        data.phases && download(data.phases, "model"),
+        data.boundary && download(data.boundary, "boundary"),
+      ]);
+      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.wasmPaths = self.location.origin + "/uzsl/";
+      session = await load(main, "logits,similarity");
+      if (order) phases = await load(order, "order");
+      if (starts) boundaries = await load(starts, "starts");
       self.postMessage({ ready: true });
       return;
     }
@@ -106,7 +135,10 @@ self.onmessage = async ({ data }) => {
       ? await checkWindow(boundaries, "starts", data.trace)
       : undefined;
     self.postMessage({ outputs, order, starts });
-  } catch {
-    self.postMessage({ failed: true });
+  } catch (error) {
+    self.postMessage({
+      failed: true,
+      stage: error?.stage ?? (data.load ? "runtime" : "inference"),
+    });
   }
 };

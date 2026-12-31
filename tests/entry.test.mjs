@@ -49,6 +49,11 @@ async function setup() {
   };
   const scope = {
     self: { name: "uzsl" },
+    OffscreenCanvas: class {
+      getContext() {
+        return { getExtension: () => null };
+      }
+    },
     onmessage: null,
     postMessage: (msg) => replies.push(msg),
     performance: { now: () => now },

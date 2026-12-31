@@ -1,3 +1,4 @@
+import { recognition, openSettings, closeSettings } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 import { palm } from "./palm-fixture.mjs";
 
@@ -10,7 +11,7 @@ test("synthetic canvas camera through real gesture model to one reviewed shortcu
     if (r.method() === "POST") posts.push(r.url());
   });
   await page.goto("/");
-  await page.locator(".uz-mode").last().click();
+  await recognition(page, { personal: true });
   await page.addScriptTag({ content: palm.toString() });
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -46,10 +47,12 @@ test("synthetic canvas camera through real gesture model to one reviewed shortcu
         .data.some((channel) => channel !== 0),
     );
   await expect.poll(hasDrawing).toBe(true);
-  const toggle = page.locator(".switches button").first();
+  await openSettings(page);
+  const toggle = page.locator(".overlay-control input");
   await toggle.click();
   await expect(overlay).toHaveCount(0);
   await toggle.click();
+  await closeSettings(page);
   await expect.poll(hasDrawing).toBe(true);
   await expect(editor).toHaveValue("Test");
   if (process.env.POSE_SCREENSHOT)
@@ -75,7 +78,7 @@ test("synthetic canvas camera through real gesture model to one reviewed shortcu
   await page.evaluate(() => clearInterval(window.pump));
   expect(posts).toEqual([]);
   await page.reload();
-  await page.locator(".uz-mode").last().click();
+  await recognition(page, { personal: true });
   await page.locator(".pose-settings").click();
   await expect(page.locator("input[name=Open_Palm]")).toHaveValue("");
 });
@@ -85,7 +88,7 @@ test("missing gesture model leaves real landmark fallback and typing available",
 }) => {
   await page.route("**/vision/gesture.task", (route) => route.abort());
   await page.goto("/");
-  await page.locator(".uz-mode").last().click();
+  await recognition(page, { personal: true });
   await page.locator(".intro button").click();
   await expect(page.locator(".pose-info")).toContainText(
     "Faqat qo‘l nuqtalari",
@@ -106,7 +109,7 @@ test("gesture dictionary fits narrow screens, changes language and cancels edits
   page,
 }) => {
   await page.goto("/");
-  await page.locator(".uz-mode").last().click();
+  await recognition(page, { personal: true });
   for (const [width, locale] of [
     [320, "uz"],
     [390, "ru"],

@@ -1,6 +1,6 @@
 # UzSL • Face and shoulders experiment
 
-Select UzSL Beta and enable **Yuz va yelka · sinov** before or during capture. Frame the entire face, both shoulders and both hands. Green dots mark the nose, mouth corners and shoulders when the overlay is on. Sign one dictionary entry, then lower the hands out of frame briefly or use Finish sign. Check the suggested title against the intended meaning. The user must explicitly add it. Only an explicit speech action can start speech. Disable the option to restore the original hand model, especially if processing is too slow.
+UzSL Beta starts with **Yuz va yelka · sinov** enabled. Open **Sozlamalar** to change it. Frame the entire face, both shoulders and both hands. Green dots mark the nose, mouth corners and shoulders when the overlay is on. For the isolated test, turn off **Ketma-ket ishoralar · sinov**. Sign one dictionary entry, then lower the hands out of frame briefly or use Finish sign. Check the suggested title against the intended meaning. The user must explicitly add it. Only an explicit speech action can start speech. Disable the option to restore the original hand model, especially if processing is too slow.
 
 ## What changed
 

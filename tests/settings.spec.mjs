@@ -1,0 +1,158 @@
+import { test, expect } from "@playwright/test";
+import { openSettings, closeSettings } from "./preferences.mjs";
+import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
+import context from "../packages/recognition/uzsl-context.json" with { type: "json" };
+import { palm } from "./palm-fixture.mjs";
+
+test("fresh mobile view keeps text, audio and camera private before start", async ({
+  page,
+}) => {
+  const requests = [];
+  page.on("request", (req) => {
+    if (/\.task$|\.onnx$|\.wasm$/.test(req.url()) || req.method() === "POST")
+      requests.push(req.url());
+  });
+  await page.addInitScript(() => {
+    window.mediaCalls = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.mediaCalls++;
+      throw Error();
+    };
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text) => {
+          window.clip = text;
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Model yuklanmagan")).toHaveCount(0);
+  await expect(
+    page.locator(".uz-scores, .camera-rates, .stream-review"),
+  ).toHaveCount(0);
+  for (const [lang, width] of [
+    ["uz", 390],
+    ["ru", 320],
+    ["en", 360],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator("nav select").selectOption(lang);
+    const menu = page.locator(".settings-dialog");
+    await expect(menu).toBeHidden();
+    await expect(page.locator(".entry textarea")).toBeInViewport();
+    await openSettings(page);
+    await expect(menu).toBeVisible();
+    await expect(menu.locator(".switches input:checked")).toHaveCount(4);
+    await expect(menu.locator(".uz-mode").first()).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".settings-open")).toBeFocused();
+  }
+  await page.locator(".entry textarea").fill("Salom");
+  await page.getByRole("button", { name: "Copy text" }).click();
+  expect(await page.evaluate(() => [window.clip, window.mediaCalls])).toEqual([
+    "Salom",
+    0,
+  ]);
+  expect(requests).toEqual([]);
+});
+
+test("fresh camera retries only the missing sequence file and keeps the model on pause", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests = [];
+  await page.route("**/uzsl/*.onnx", (route) => {
+    const isBoundary = route
+      .request()
+      .url()
+      .endsWith(boundary.sha256 + ".onnx");
+    const interrupt = isBoundary && !requests.includes("boundary");
+    requests.push(isBoundary ? "boundary" : "other");
+    return interrupt
+      ? route.fulfill({ status: 503, body: "" })
+      : route.continue();
+  });
+  await page.goto("/");
+  await page.locator(".intro button").click();
+  const framing = page.locator("[data-phase=framing]");
+  await expect(framing).toBeVisible({ timeout: 60000 });
+  await expect(page.locator(".fps")).toContainText(/[1-9]\d* FPS/, {
+    timeout: 30000,
+  });
+  await openSettings(page);
+  await expect(page.locator("[data-phase=off]")).toBeEmpty();
+  await closeSettings(page);
+  await expect(framing).toBeVisible();
+  await page.locator(".live-controls .primary").click();
+  await expect(page.locator("[data-phase=off]")).toBeEmpty();
+  await page.locator(".live-controls .primary").click();
+  await expect(framing).toBeVisible();
+  expect(requests.sort()).toEqual(["boundary", "boundary", "other", "other"]);
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("a context download failure offers explicitly switching to hands while keeping sequences", async ({
+  page,
+}) => {
+  await page.route("**/uzsl/" + context.sha256 + ".onnx", (r) => r.abort());
+  await page.goto("/");
+  await page.locator(".entry textarea").fill("Salom");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=failure]")).toContainText(
+    "Yuz va yelka",
+    { timeout: 60000 },
+  );
+  await page.locator(".use-hands").click();
+  await expect(page.locator("[data-phase=ready]")).toContainText("ketma-ket", {
+    timeout: 60000,
+  });
+  await expect(page.locator(".entry textarea")).toHaveValue("Salom");
+  await expect(page.locator(".stream-control input")).toBeChecked();
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("page canvas fallback tracks a synthetic palm with real MediaPipe and real rolling UzSL", async ({
+  page,
+}) => {
+  // Emulate a browser with WebGL on the page only.
+  await page.route("**/vision/worker.js", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: "self.OffscreenCanvas=undefined;\n" + (await response.text()),
+    });
+  });
+  await page.goto("/");
+  await page.addScriptTag({ content: palm.toString() });
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const c = document.createElement("canvas");
+      window.palm(c, 0.9);
+      const ctx = c.getContext("2d");
+      ctx.resetTransform();
+      window.tick = setInterval(() => ctx.fillRect(0, 0, 1, 1), 80);
+      window.track = (window.cam = c.captureStream(12)).getVideoTracks()[0];
+      return window.cam;
+    };
+  });
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=framing]")).toBeVisible({
+    timeout: 60000,
+  });
+  await expect(page.locator(".fps")).toContainText("1/2", { timeout: 20000 });
+  await expect(page.locator(".entry textarea")).toHaveValue("");
+  await page.locator(".live-controls .secondary").click();
+  expect(
+    await page.evaluate(() => {
+      clearInterval(window.tick);
+      return window.track.readyState;
+    }),
+  ).toBe("ended");
+});

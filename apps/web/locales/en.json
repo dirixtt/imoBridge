@@ -20,7 +20,7 @@
   "lost": "Camera lost. Check connection and permissions.",
   "insecure": "Open via HTTPS or localhost to use the camera.",
   "unsupported": "Use Chrome or Edge for camera access.",
-  "trackingError": "Tracking unavailable. Check MediaPipe assets and restart the camera.",
+  "trackingError": "Tracking failed. Restart the camera or try another browser.",
   "waiting": "Loading hand tracker…",
   "hidden": "Tracking suspended. Use side-by-side windows.",
   "privacy": "Video is processed only on this device",
@@ -28,7 +28,7 @@
   "mirror": "Mirror view",
   "prediction": "Gesture recognition",
   "noModel": "Model not loaded",
-  "modelHint": "In UzSL mode, show one sign and move your hands out of frame. Personal gestures let you assign phrases to seven hand poses.",
+  "modelHint": "Start the camera. Choose a recognition mode and audio output in Settings.",
   "message": "Message",
   "typed": "Typed message",
   "placeholder": "Type your message in Uzbek…",
@@ -192,7 +192,7 @@
   "uzslStatus": {
     "direction": "Could not verify motion direction. Check the dictionary example.",
     "sequence": "Motion sequence unconfirmed. Show the entire sign from start to finish.",
-    "framing": "Move back until your face and both shoulders are visible.",
+    "framing": "Keep your face and both shoulders in view.",
     "loading": "Loading UzSL model…",
     "failure": "Model unavailable. Check your connection.",
     "ready": "Ready. Show one sign.",
@@ -217,5 +217,20 @@
   "uzUnverified": "Match unconfirmed. Compare your movement with the example in the list.",
   "uzWaiting": "Keep moving. At least 4 frames with a visible hand are needed for an estimate.",
   "uzReset": "Restart sign",
-  "uzChoose": "Add a word manually"
+  "uzChoose": "Add a word manually",
+  "settings": "Settings",
+  "recognition": "Gesture recognition",
+  "diagnostics": "Camera performance",
+  "useSingle": "One sign at a time",
+  "useHands": "Hands only",
+  "copy": "Copy text",
+  "copied": "Copied",
+  "uzslFailure": {
+    "model": "Could not download or verify the UzSL file.",
+    "context": "Could not load the face and shoulders model.",
+    "boundary": "Could not load the consecutive signs model.",
+    "runtime": "Could not start UzSL. Retry or try a different browser.",
+    "unsupported": "Update your browser and open this page over HTTPS.",
+    "inference": "Recognition stopped. Please retry."
+  }
 }

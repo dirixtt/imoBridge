@@ -277,6 +277,20 @@ function options(path: string) {
 }
 
 async function start() {
+  // DOM canvases may support WebGL even when worker canvases do not.
+  if (self.name !== "pose-only") {
+    let gl: WebGL2RenderingContext | null = null;
+    try {
+      gl = new OffscreenCanvas(1, 1).getContext("webgl2");
+    } catch {
+      /* No worker canvas */
+    }
+    if (!gl) {
+      postMessage({ type: "pageCanvas" });
+      return;
+    }
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
   files = await exports.FilesetResolver.forVisionTasks("/vision/wasm");
   const landmarks = "/vision/hands-1c454b1f.task";
   if (self.name === "pose-only") {

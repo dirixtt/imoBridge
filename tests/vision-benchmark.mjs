@@ -1,3 +1,4 @@
+import { recognition } from "./preferences.mjs";
 // Local Chromium benchmark. Uses only generated video and synthetic tensors.
 import { chromium } from "@playwright/test";
 import baseline from "../packages/recognition/uzsl-model.json" with { type: "json" };
@@ -178,8 +179,7 @@ try {
       { pair, moving, idle },
     );
   }
-  if (rolling) await page.locator(".stream-control input").check();
-  if (contextual) await page.locator(".context-controls input").check();
+  await recognition(page, { context: contextual, rolling });
   await page.locator(".intro button").click();
   await page.waitForFunction(
     () =>
