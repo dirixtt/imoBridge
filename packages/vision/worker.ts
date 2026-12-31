@@ -1,6 +1,7 @@
 import type {
   GestureRecognizer,
   HandLandmarker,
+  HandLandmarkerResult,
   PoseLandmarker,
 } from "@mediapipe/tasks-vision";
 declare const exports: typeof import("@mediapipe/tasks-vision");
@@ -27,6 +28,83 @@ const contextual = self.name === "context";
 let helper: Worker | undefined;
 type Files = Awaited<ReturnType<typeof exports.FilesetResolver.forVisionTasks>>;
 let files: Files;
+
+// With two tracked palms MediaPipe can reuse an old crop for a hand that
+// just entered at the edge. If that crop loses the hand on its very next
+// frame, a second pass can run the palm detector on the current image.
+// Keep only the side of the continuing hand, never a previous set of points.
+type Entry = { time: number; epoch: number; side: string; clipped: boolean };
+let entry: Entry | undefined;
+let retryAfter = -Infinity;
+
+function side(result: HandLandmarkerResult, index: number) {
+  const label = result.handedness[index]?.[0];
+  return label?.score >= 0.8 ? label.categoryName : undefined;
+}
+
+function clipped(result: HandLandmarkerResult, index: number) {
+  return result.landmarks[index].some(
+    (p) => p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1,
+  );
+}
+
+function checkEntry(input: Input, start: number, first: HandLandmarkerResult) {
+  const { time, epoch, frame } = input;
+  const prev = entry;
+  entry = undefined;
+  if (time < retryAfter || !first.landmarks.length) return first;
+  const recent =
+    prev && prev.epoch === epoch && time > prev.time && time - prev.time <= 200;
+  const stable = side(first, 0);
+  if (first.landmarks.length === 2) {
+    if (recent && !prev.clipped) {
+      const incoming = stable === prev.side ? 1 : 0;
+      const other = side(first, incoming);
+      if (
+        other &&
+        other !== prev.side &&
+        side(first, 1 - incoming) === prev.side &&
+        clipped(first, incoming)
+      )
+        entry = { time, epoch, side: prev.side, clipped: true };
+    }
+    return first;
+  }
+  if (!stable) return first;
+  entry = { time, epoch, side: stable, clipped: false };
+  if (
+    !recent ||
+    !prev.clipped ||
+    stable !== prev.side ||
+    performance.now() - start > 125
+  )
+    return first;
+
+  entry = undefined;
+  retryAfter = time + 1500;
+  try {
+    // MediaPipe needs an increasing timestamp. Only the original capture
+    // time and one observation ever reach the sampler and FPS counter.
+    const second = tracker.detectForVideo(frame, time + 1);
+    if (second.landmarks.length !== 2) return first;
+    const kept = side(second, 0) === stable ? 0 : 1;
+    const other = side(second, 1 - kept);
+    if (
+      !other ||
+      other === stable ||
+      side(second, kept) !== stable ||
+      clipped(second, 1 - kept)
+    )
+      return first;
+    const a = first.landmarks[0][0],
+      b = second.landmarks[kept][0];
+    if (Math.hypot(a.x - b.x, a.y - b.y) < 0.05) return second;
+  } catch {
+    // Keep the valid first result on platforms that cannot reuse a frame.
+    retryAfter = Infinity;
+  }
+  return first;
+}
 
 // Only the hand-only UzSL worker can use this shortcut. Compare with the
 // last *analyzed* empty scene so that gradual changes accumulate. A probe
@@ -254,6 +332,7 @@ async function start() {
 onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
   if ("type" in data) {
     forgetScene();
+    entry = undefined;
     return;
   }
   let pending: Promise<Pose | null> | undefined;
@@ -268,7 +347,14 @@ onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
     if (update && helper) pending = ask(helper, data);
     const handsStart = performance.now();
     const recognized = recognizer?.recognizeForVideo(data.frame, data.time);
-    const result = recognized ?? tracker.detectForVideo(data.frame, data.time);
+    let result = recognized ?? tracker.detectForVideo(data.frame, data.time);
+    // The steady two-palm path needs no additional state or side checks.
+    if (
+      (entry || result.landmarks.length === 1) &&
+      !recognized &&
+      self.name === "uzsl"
+    )
+      result = checkEntry(data, handsStart, result);
     if (emptyScene && result.landmarks.length) forgetScene();
     const categories = recognized?.gestures ?? [];
     const handsDone = performance.now();
@@ -306,6 +392,7 @@ onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
     });
   } catch {
     forgetScene();
+    entry = undefined;
     if (pending) await pending;
     // Some engines expose WebCodecs but cannot upload a VideoFrame to WebGL.
     // Skip this capture and ask the sender for bitmaps on subsequent frames.

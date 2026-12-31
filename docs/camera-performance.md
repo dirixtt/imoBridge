@@ -14,6 +14,35 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-31 • Fast entry of a second hand
+
+The hands-only UzSL worker can retry a single capture when a second palm enters at the edge, one or more of its landmarks lie outside the image and the very next capture shows only the original hand. A tracked crop can lose a hand moving rapidly inward. A second pass on the same image gives the palm detector another opportunity without inserting an extra observation.
+
+This path needs three consecutive results from the same session, no more than 200 ms apart, with consistent handedness scores of at least 0.8. It skips a retry when the first pass exceeds 125 ms and limits attempts to one per 1.5 seconds. The second pass has a separate internal MediaPipe timestamp. Only a complete second hand with a distinct side and a continuing wrist within 0.05 normalized units of the first result can replace it. An exception keeps the original result and disables retries for this worker. The worker stores no previous hand points for this decision. It reports one completion at the original capture time, including both passes in the measured cost. No extra frame queue is created.
+
+Run `node tests/entry-benchmark.mjs` with `BENCH_URL` pointing to a local static build. To compare two versions of the worker on the same tracker assets, set `REFERENCE_URL` to a second local static build from 71b3706. Each input goes to both workers in alternating order. One synthetic palm remains visible while the other enters and leaves over 3, 6 or 9 steps at 100 ms intervals. Score only the 60 fully in-frame or fully absent positions and exclude the 30 partially visible positions. A separate set of 64 two-palm captures measures steady tracking after four warmups. These are controlled worker inputs with assigned timestamps. For live throughput use the canvas benchmark above.
+
+### Comparison with 71b3706
+
+An initial candidate checked hand sides even while both hands stayed visible. With two moving palms it averaged 8.23 analyses/s versus 10.25 on 71b3706 across four runs each. The final build skips all entry logic while both hands remain in view. The candidate and the reference also used different local ports. The final comparison used the same port for both and rebuilt before timing. Run-to-run variation prevents attributing changes to a single cause.
+
+In the alternating MediaPipe test, correct hand counts went from 59/60 to 60/60. The first fully visible fast entry took 79 ms (1 detected) before and 190 ms (2 detected) after. This extra work can cost the next capture. All 60 timed steady pairs returned both hands. Their median / p95 tracker time was 77.9 / 94.3 ms before and 80.5 / 97.1 ms after. A separate pass using the initial candidate counted 59/60 and 60/60. This narrow test does not establish general recall.
+
+The live canvas comparison used Chromium 156 on two shared logical CPUs with `PALM_FIXTURE=2 MOVE_PALM=1 ROLLING=1 BENCH_MS=12000`. Both versions used the same generated 640 × 480 scene requested at 24 FPS. Run order was new, old, old, new followed by old, new, new, old. Each run used a fresh process. The table averages four runs per version, including the individual median / p95 pairs. CPU sums the browser processes relative to one logical core.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Delivered FPS | 23.79 | 23.79 |
+| Preview FPS | 23.64 | 23.77 |
+| Completed analyses/s | 10.31 | 10.06 |
+| CPU, percent of a core | 128.50 | 127.00 |
+| Frame preparation, median / p95 ms | 0.00 / 0.10 | 0.00 / 0.10 |
+| Tracker round trip, median / p95 ms | 95.08 / 118.05 | 96.48 / 121.18 |
+| Live classifier round trip, median / p95 ms | 5.68 / 19.60 | 5.53 / 12.58 |
+| Completed captures with both hands | 495 | 483 |
+
+Individual analysis rates were 10.5, 9.67, 10.75, 10.33 and 10.17, 10.33, 10.08, 9.67 FPS, respectively. Every completed capture showed both hands. No capture interval exceeded 550 ms. These runs never needed the edge retry. The shared host varied considerably even with the same build. The measurements do not demonstrate an active throughput improvement or guarantee 10–15 FPS on a physical camera. Hand tracking remains more expensive than word classification. Signing-to-text latency still needs a real device trial.
+
 ## 2026-12-30 • CPU use while waiting for a sign
 
 A local Chromium 156 profile of the hand graph on generated 640 × 480 images measured about 49–52 ms with no hands, 96–99 ms with one and 85 ms with two. These are block means after five warmups per block. The two-hand case spent about 3 ms in instrumented texture uploads and pixel reads. Even when the scene stayed empty, the detector repeatedly searched for palms. We kept MediaPipe 0.10.35. In a separate trial with 0.10.21, hand counts matched but normalized coordinates differed by up to 0.01048 on generated rotations.

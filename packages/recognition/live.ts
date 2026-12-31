@@ -120,17 +120,35 @@ export function resolveTitle(
   return { suggestion: title };
 }
 
-export function difference(a: Float32Array, b: Float32Array) {
-  let sum = 0,
-    count = 0;
-  for (const i of [0, 43]) {
-    if (!a[i + 42] || !b[i + 42]) continue;
-    for (let k = i; k < i + 42; k += 2) {
-      sum += Math.hypot(((a[k] - b[k]) * 16) / 9, a[k + 1] - b[k + 1]);
-      count++;
-    }
+function handDistance(a: Float32Array, i: number, b: Float32Array, j: number) {
+  let sum = 0;
+  for (let k = 0; k < 42; k += 2) {
+    sum += Math.hypot(
+      ((a[i + k] - b[j + k]) * 16) / 9,
+      a[i + k + 1] - b[j + k + 1],
+    );
   }
-  return count ? sum / count : 0;
+  return sum / 21;
+}
+
+// Wrist order can flip at a crossing, or when the leftmost hand disappears.
+// Measure movement using the closest one-to-one pairing of visible hands.
+// Never change the model's sorted input or fill an absent hand.
+export function difference(a: Float32Array, b: Float32Array) {
+  if ((!a[42] && !a[85]) || (!b[42] && !b[85])) return 0;
+  const i = a[42] ? 0 : 43;
+  const j = b[42] ? 0 : 43;
+  const first = handDistance(a, i, b, j);
+  const bothA = a[42] && a[85];
+  const bothB = b[42] && b[85];
+  if (bothA && bothB) {
+    const direct = first + handDistance(a, 43, b, 43);
+    const crossed = handDistance(a, 0, b, 43) + handDistance(a, 43, b, 0);
+    return Math.min(direct, crossed) / 2;
+  }
+  if (bothA) return Math.min(first, handDistance(a, 43, b, j));
+  if (bothB) return Math.min(first, handDistance(a, i, b, 43));
+  return first;
 }
 
 export type Observation = { time: number; row: Float32Array };
