@@ -24,6 +24,8 @@ The panel below the video shows three live estimates and a final ranking includi
 
 If signing feels slow, tap **FPS** to compare camera input, preview and completed hand checks. **Kutish** means the scene has been still with no hands and the tracker skipped some repeated checks. Compare again with a moving hand in view. The [diagnostics](docs/camera-performance.md) include processing times. **UzSL hisoblash vaqti** appears only when the classifier has replied in the last measurement window. Timings stay on the device.
 
+If **Video** and **Ko‘rish** both stay near 1 FPS, keep the camera view open for a few seconds. On supported cameras, imoBridge can request a higher capture rate once at the same resolution. If only **Tahlil** is slow, the tracker may be limited by CPU speed. See [camera checks and limitations](docs/camera-performance.md).
+
 See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
 
 ## Offline training experiment

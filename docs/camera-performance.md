@@ -15,6 +15,42 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2026-12-31 • Recovery from a low negotiated camera rate
+
+A steady 1 FPS can originate in capture, preview or processing. A cold hand computation can also take over a second. Only the first case can benefit from changing the camera rate. The app still requests an ideal 24 FPS initially.
+
+After startup, the app checks two consecutive two-second windows on the same live track. Both need nonzero input below 8 FPS, a similarly low preview rate when available and a completed analysis whose mean time fits inside the input interval. A pause, a stall or a normal window breaks the sequence. If the camera itself reports a rate below 8 FPS and advertises a maximum of at least 10, the browser gets one request for 10–30 FPS with a preference for 24. Width and height stay fixed at the current values. Explicit min, max and exact frame-rate constraints are respected. Rejection keeps the current stream. The app never reopens the camera to do this. Changing recognition modes cannot trigger a second attempt.
+
+**Reproduction.** Use the local static build and Chromium setup above. Set `LOW_RATE=1 CONTEXT=1 ROLLING=1 BENCH_MS=10000` and run `npm run bench:vision` with `PALM_FIXTURE` unset. Repeat with `CONTEXT=0`. This optional benchmark uses FFmpeg on PATH to create a temporary 24 FPS Y4M loop of two generated palms. Chromium uses it as a 640 × 480 virtual camera. The test changes the initial rate preference to 1 FPS and checks the negotiated setting. Chromium handles delivery and subsequent constraints. A measurement starts at least ten seconds after tracker readiness and after eight completed frames. A result can straddle a time-window boundary. No physical device, signer recording or call is involved.
+
+**Comparison with ded6ae8.** Each mode ran in fresh Chromium 156 processes on two shared logical CPUs, in order old, new, new, old. CPU includes all measured Chromium processes. A value of 100% represents one logical core. Rates and per-run quantiles are averaged. Hand detections and gaps are totaled across both ten-second windows.
+
+| Two synthetic moving palms | Context before | Context after | Hands before | Hands after |
+| --- | ---: | ---: | ---: | ---: |
+| Negotiated FPS | 1 | 24 | 1 | 24 |
+| Delivered FPS | 1.00 | 23.95 | 1.10 | 24.00 |
+| Preview FPS | 1.00 | 23.90 | 1.10 | 24.10 |
+| Completed analyses/s | 1.05 | 7.85 | 1.10 | 8.55 |
+| CPU, percent of one core | 29.5 | 145 | 28 | 128 |
+| Hand time, median / p95 ms | 122.95 / 165.85 | 123.65 / 165.20 | 125.70 / 176.90 | 111.85 / 148.05 |
+| Gaps over 550 ms | 19 | 0 | 20 | 0 |
+| Both palms detected / analyzed | 21/21 | 157/157 | 22/22 | 171/171 |
+| Live classifier requests | 0 | 0 | 0 | 60 |
+
+Each updated trial renegotiated exactly once. The context model correctly requested framing because the generated scene had no face. In hands-only mode the old stream had gaps too long for live inference. After recovery, mean per-run median / p95 classifier round trips were 6.85 / 14.30 ms. These are timings for generated movement, with no claim of accuracy or sign-to-text latency. The increased CPU load reflects real work on many more captures. Only the newest available image is sampled when the tracker becomes free.
+
+**Limits.** This reproduces an initial rate limitation under controlled conditions. A physical device can still have a different cause, such as low light, power saving, slow tracking or a stalled preview. WebAssembly SIMD was already selected by default on this machine. A local profile of one drawn hand took about 123 ms per frame after warmup with SIMD and 423 ms using the scalar runtime in a separate trial. The main cost remains hand tracking. Moving the word classifier alone to a server would leave this cost on the device.
+
+**Normal-rate control.** The existing moving canvas tests requested 24 FPS without an initial restriction. For each scene, run two trials per build at 10 seconds with `ROLLING=1 MOVE_PALM=1 BENCH_MS=10000`. Use `PALM_FIXTURE=1` or `2` and set `CONTEXT` as appropriate. The second pair reverses the order. Values below compare the previous and updated builds.
+
+| 480p scene | Input FPS | Preview FPS | Analysis FPS | CPU % | Gaps over 550 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One palm with context | 23.70 → 22.50 | 23.75 → 22.30 | 8.50 → 6.85 | 140.50 → 144.00 | 0 → 1 |
+| Two palms with context | 23.80 → 23.84 | 23.80 → 23.73 | 9.20 → 8.04 | 143.50 → 150.50 | 0 → 0 |
+| Two palms, hands only | 23.70 → 23.70 | 23.64 → 23.70 | 8.95 → 8.80 | 131.00 → 130.00 | 0 → 0 |
+
+The code that requests a new rate is inactive at normal input rates. The tracking and recognition worker bundles are byte-identical between builds. The shared host showed variable CPU and frame timing, including a long capture interval on the updated build. There is no demonstrated sustained speedup when the input rate is already normal. The 10–15 FPS analysis target and a physical phone check remain open.
+
 ## 2026-12-31 • Default sequence mode with face and shoulder references
 
 Compared with f044933, supported browsers now start the independent pose helper and the hand graph together. Both must finish before the first capture. A single worker still loads the graphs sequentially if a helper cannot start. A paused or stopped session discards the empty scene. The tracker always processes the first capture of an epoch, a detected change and any capture due for a body refresh, even within 200 ms of the reference. The waiting badge appears only when the tracker actually skipped checks and no hand is currently detected. See the [idle algorithm](#2026-12-30--cpu-use-while-waiting-for-a-sign) for limits on subtle movement.

@@ -6,22 +6,29 @@ import context from "../packages/recognition/uzsl-context.json" with { type: "js
 import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
 import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
+import { slowCameraFile } from "./rate-fixture.mjs";
+const lowRate = process.env.LOW_RATE === "1";
 const contextual = process.env.CONTEXT === "1";
 const dictionary = process.env.DICTIONARY === "1";
 const policy = contextual ? context : baseline;
 const rolling = process.env.ROLLING === "1";
 const idle = process.env.PALM_FIXTURE === "0";
-const moving = !idle && process.env.MOVE_PALM === "1";
+const moving = lowRate || (!idle && process.env.MOVE_PALM === "1");
 const pair = process.env.PALM_FIXTURE === "2";
 const usePalm = idle || pair || process.env.PALM_FIXTURE === "1";
 const url = new URL(process.env.BENCH_URL || "http://127.0.0.1:3000/");
 if (!["localhost", "127.0.0.1"].includes(url.hostname))
   throw Error("Local benchmark only");
+if (lowRate && usePalm)
+  throw Error("LOW_RATE provides its own synthetic camera");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
   args: [
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
+    ...(lowRate
+      ? ["--use-file-for-fake-video-capture=" + (await slowCameraFile())]
+      : []),
   ],
 });
 try {
@@ -124,6 +131,28 @@ try {
     };
   });
   await page.goto(url.href);
+  if (lowRate) {
+    await page.evaluate(() => {
+      const get = navigator.mediaDevices.getUserMedia.bind(
+        navigator.mediaDevices,
+      );
+      navigator.mediaDevices.getUserMedia = async (options) => {
+        const stream = await get({
+          ...options,
+          video: { ...options.video, frameRate: { ideal: 1 } },
+        });
+        const track = stream.getVideoTracks()[0];
+        window.boot.initialRate = track.getSettings().frameRate;
+        window.boot.rateRequests = 0;
+        const apply = track.applyConstraints.bind(track);
+        track.applyConstraints = async (constraints) => {
+          window.boot.rateRequests++;
+          return apply(constraints);
+        };
+        return stream;
+      };
+    });
+  }
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
     await page.evaluate(
@@ -191,6 +220,14 @@ try {
     { timeout: 90000 },
   );
   const warmup = await page.evaluate(() => window.times[0].worker);
+  if (lowRate) {
+    // Allow the same settling time for both builds, independent of throughput.
+    await page.waitForFunction(
+      () => performance.now() - window.epoch - window.boot.vision >= 10000,
+    );
+    if (await page.evaluate(() => window.boot.initialRate !== 1))
+      throw Error("Expected a 1 FPS test camera");
+  }
   if (idle) await page.waitForTimeout(1800);
   if (dictionary) {
     await page.locator(".uz-list").click();
@@ -377,7 +414,17 @@ try {
         : null,
       wakeMs,
       skipped: stats.skipped,
-      synthetic: idle ? "empty" : pair ? "pair" : usePalm ? "palm" : "camera",
+      synthetic: lowRate
+        ? "low-rate-pair"
+        : idle
+          ? "empty"
+          : pair
+            ? "pair"
+            : usePalm
+              ? "palm"
+              : "camera",
+      initialRate: boot.initialRate,
+      rateRequests: boot.rateRequests,
       resolution: [stats.width, stats.height],
       seconds: +seconds.toFixed(2),
       trackSetting: stats.requested,

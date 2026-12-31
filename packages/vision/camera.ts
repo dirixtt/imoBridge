@@ -4,6 +4,7 @@ import type { Anchor } from "../recognition/context";
 import { PoseGate, type PoseState } from "../recognition/poses.ts";
 import type { Point, Prediction } from "../recognition";
 import { HandSequence, type Detection } from "./sequence.ts";
+import { cameraRateRecovery } from "./camera-rate.ts";
 export type CameraState =
   | "off"
   | "opening"
@@ -107,6 +108,7 @@ export function trackVideo(
     idleSince = Infinity,
     epoch = 0;
   const videoFrames = typeof video.requestVideoFrameCallback === "function";
+  const recovery = cameraRateRecovery(video);
   let wake: ReturnType<typeof setTimeout> | undefined;
   let interval: ReturnType<typeof setInterval> | undefined;
   let started = 0,
@@ -186,6 +188,10 @@ export function trackVideo(
             : {}),
         },
       };
+      const rates = current.rates;
+      if (ready && rates && !rates.startup)
+        recovery.sample(rates.received, rates.preview, rates.analysisMs);
+      else recovery.reset();
       report(current);
     }
     started = now;
@@ -196,6 +202,7 @@ export function trackVideo(
     firstMs = undefined;
   }
   function startMeter() {
+    recovery.reset();
     clearInterval(interval);
     started = 0;
     measure();

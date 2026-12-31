@@ -210,3 +210,60 @@ test("a generated 1 FPS input is diagnosed and a stalled feed drops to zero", as
   await page.locator(".live-controls .secondary").click();
   await expect(rates).toHaveCount(0);
 });
+
+test("a synthetic 1 FPS camera recovers on the same video track at 480p", async ({
+  page,
+}) => {
+  // Chromium's fake video device starts at the negotiated rate. No mocked
+  // capability, timing, applyConstraints implementation or tracking results.
+  await page.evaluate(() => {
+    const get = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    window.openCount = 0;
+    window.rateChanges = 0;
+    navigator.mediaDevices.getUserMedia = async (options) => {
+      window.openCount++;
+      const stream = await get({
+        ...options,
+        video: { ...options.video, frameRate: { ideal: 1 } },
+      });
+      const track = (window.cameraTrack = stream.getVideoTracks()[0]);
+      window.initialRate = track.getSettings().frameRate;
+      const apply = track.applyConstraints.bind(track);
+      track.applyConstraints = (constraints) => {
+        window.rateChanges++;
+        return apply(constraints);
+      };
+      return stream;
+    };
+  });
+  const badge = page.locator(".fps");
+  await page.locator(".intro button").click();
+  await badge.click({ timeout: 60000 });
+  await expect(page.locator(".camera-rates")).toContainText(
+    /Video (?:1[0-9]|2[0-9]) FPS/,
+    { timeout: 45000 },
+  );
+  expect(
+    await page.evaluate(() => {
+      const track = document
+        .querySelector("video")
+        .srcObject.getVideoTracks()[0];
+      const { width, height } = track.getSettings();
+      return [
+        window.initialRate,
+        window.openCount,
+        window.rateChanges,
+        track === window.cameraTrack,
+        width,
+        height,
+      ];
+    }),
+  ).toEqual([1, 1, 1, true, 640, 480]);
+  await expect(page.locator(".entry textarea")).toHaveValue("");
+  await page.locator(".live-controls .secondary").click();
+  expect(await page.evaluate(() => window.cameraTrack.readyState)).toBe(
+    "ended",
+  );
+});
