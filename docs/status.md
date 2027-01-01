@@ -171,3 +171,7 @@ The phone screen now shows the camera edge to edge, one capsule for pause and st
 ## 2027-01-01 · Continuous translation by default
 
 Signs no longer need a pause between them. Assembled phrases by another dictionary signer gave 72% right words, up from 66%, and single signs 77%, up from 65% in the previous sequence mode. See [method and limits](uzsl-fewshot.md#signing-without-pauses). RollingSigns and the phase verifier remain only for comparison tools. Next, record real phrases by several signers.
+
+## 2027-01-01 · 90 words
+
+The vocabulary grew from 35 to 90 words by adding only signs unlike the ones already listed. On another signer, right words stay within 2 points, while surplus words rise from about 5% to 10 to 15%. Fine-tuning on the whole dictionary gave no gain. See [results](uzsl-fewshot.md#ninety-words).

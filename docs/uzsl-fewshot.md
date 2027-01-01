@@ -56,6 +56,27 @@ The check uses 35-word lists, references from one dictionary signer and signs by
 
 Six phrases of three or four words, joined from dictionary video without pauses, were replayed in the browser and written correctly. Their signers are also the references. The floor was chosen on the same recordings. Assembled phrases are easier than real conversation, where neighbouring signs change each other, and facial grammar is not read at all. **News interpreting has not been tested.**
 
+### Ninety words
+
+`uzsl-v7-fewshot` has 90 words. The encoders did not change. All 1,674 readable dictionary clips (1,455 titles) were compared, and the list grows by a simple rule: a new sign must stay below 0.4 cosine with every word already in it, and must rarely win on unrelated Slovo signs.
+
+The rule matters more than the size. With random rivals, first-place accuracy on the other signer falls from 72% at 35 words to 59% at 200 and 32% at 1,455. With rivals below 0.35 cosine, it stays at 71 to 75% up to about 160 words.
+
+Continuous translation with the actual lists, 35 words against 90. "Extra" counts wrong or surplus words per real one.
+
+| | 35 words, floor 0.50, lead 0.08 | 90 words, floor 0.52, lead 0.12 |
+| --- | --- | --- |
+| Four signs with a short rest | 80% / 5% | 78% / 15% |
+| Four signs joined directly | 76% / 4% | 74% / 10% |
+| One sign | 80% / 5% | 78% / 10% |
+| One sign outside the list, words written per clip | 14% | 33% |
+
+The cost is two to three times more surplus words. Tested words are the 47 recorded by both signers, each added to the list in turn, with list words that resemble them left out. The new words themselves have one signer and are not tested on another. Floor and lead were chosen on the same recordings. A list of 117 words at a 0.45 limit gave 22% extra words and was rejected.
+
+In the browser, dictionary clips of the 55 new words were joined into phrases of five without pauses. 53 words were written in the right place. Svetofor and Chaqirmoq, each the last in its phrase, were missed. These clips are also the references.
+
+Fine-tuning both encoders on every dictionary word outside the tested ones did not help: 73% against 72% at 35 words and 31% against 32% at 1,455. More signers per word are needed, not more words.
+
 ### Growing the vocabulary
 
 `uzsl-v6-fewshot` has 35 words. The encoders are the same as in v5, so adding a word only needs its dictionary clip. All 15 new words have one clip, except Metro (three clips) and Narx (two).
@@ -91,8 +112,8 @@ python ai/train_encoder.py
 PRIVATE_TRACKS=private/tracks python ai/export_fewshot.py
 ```
 
-Set `IMOBRIDGE_PILOT=v3` first, or v2 for the 20-word inventory. Add `--holdout` to train without the tested signs and people. Thresholds are in `ai/fewshot_gates.json`.
+Set `IMOBRIDGE_PILOT=v4` first, or v3 and v2 for the smaller inventories. Add `--holdout` to train without the tested signs and people. Thresholds are in `ai/fewshot_gates.json`.
 
 ## Rights
 
-The encoder is a modified derivative of Slovo by Alexander Kapitanov, Karina Kvanchiani, Alexander Nagaev and Elizaveta Petrova. Slovo uses its own [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf), reworked from CC BY-SA 4.0. `packages/recognition/uzsl-v6.bin` is provided under the same license, without warranty. No Slovo or dictionary recordings or landmarks are included. Dictionary reference vectors fall under the [SHAROIT PLYUS permission](sharoit-plyus.md).
+The encoder is a modified derivative of Slovo by Alexander Kapitanov, Karina Kvanchiani, Alexander Nagaev and Elizaveta Petrova. Slovo uses its own [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf), reworked from CC BY-SA 4.0. `packages/recognition/uzsl-v7.bin` is provided under the same license, without warranty. No Slovo or dictionary recordings or landmarks are included. Dictionary reference vectors fall under the [SHAROIT PLYUS permission](sharoit-plyus.md).

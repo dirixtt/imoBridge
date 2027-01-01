@@ -362,7 +362,7 @@ test("synthetic context requires framing and marks the inserted word for a check
   });
   expect(
     await page.evaluate(() => [window.fixture.mode, window.fixture.version]),
-  ).toEqual(["context", "uzsl-v6-fewshot-context"]);
+  ).toEqual(["context", "uzsl-v7-fewshot-context"]);
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       replies: 1,
@@ -384,7 +384,7 @@ test("synthetic context requires framing and marks the inserted word for a check
   await recognition(page);
   await expect
     .poll(() => page.evaluate(() => window.fixture.version))
-    .toBe("uzsl-v6-fewshot");
+    .toBe("uzsl-v7-fewshot");
   await expect(draft).toHaveValue("Rahmat");
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),

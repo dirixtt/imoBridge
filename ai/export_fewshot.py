@@ -98,13 +98,13 @@ def main():
         centers = torch.stack([torch.stack([v[k % len(v)] for k in range(most)]) for v in found.values()])
         model = FewShot(encoder, centers).eval()
         close = centers.flatten(0, 1) @ centers.flatten(0, 1).T
-    out = ROOT / "private/encoder/uzsl-v6.onnx"
+    out = ROOT / "private/encoder/uzsl-v7.onnx"
     torch.onnx.export(model, torch.zeros(2, STEPS, 2, 43), out, input_names=["hands"],
                       output_names=["logits", "similarity"], opset_version=17, dynamo=False,
                       dynamic_axes={k: {0: "batch"} for k in ("hands", "logits", "similarity")})
     halve(out)
     digest = sha256(out.read_bytes()).hexdigest()
-    (PACKAGE / "uzsl-v6.bin").write_bytes(out.read_bytes())
+    (PACKAGE / "uzsl-v7.bin").write_bytes(out.read_bytes())
     gates = json.loads((ROOT / "ai/fewshot_gates.json").read_text())
     for name in ("model", "context"):
         file = PACKAGE / f"uzsl-{name}.json"
@@ -113,7 +113,7 @@ def main():
             contract.pop(old, None)
         contract.update(
             labels=labels, paths=paths,
-            version="uzsl-v6-fewshot" + ("-context" if name == "context" else ""),
+            version="uzsl-v7-fewshot" + ("-context" if name == "context" else ""),
             source="SHAROIT PLYUS, https://imo-ishora.uz/dictionary. Encoder pretrained on Slovo, "
                    "https://github.com/hukenovs/slovo",
             sampling="One performance of a sign, 24 nearest frames over time",
