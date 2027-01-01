@@ -119,7 +119,9 @@ export function Dictation({ t, mic, message, edit, disabled }: Props) {
             </button>
           </div>
         )}
-        <span className="count">{message.length} / 500</span>
+        <span className={message.length < 400 ? "count" : "count near"}>
+          {message.length} / 500
+        </span>
       </div>
       {review ? (
         <div className="transcript">

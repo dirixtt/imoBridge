@@ -1,5 +1,10 @@
 import { previewFixture } from "./preview-fixture.mjs";
-import { recognition, openSettings, closeSettings } from "./preferences.mjs";
+import {
+  recognition,
+  openSettings,
+  closeSettings,
+  showRates,
+} from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 import { testTone } from "../packages/audio/playback.ts";
 // All devices and audio clips are synthetic. The worker, WASM and HTML playback run in Chromium.
@@ -240,6 +245,7 @@ test("a synthetic 1 FPS camera recovers on the same video track at 480p", async 
     };
   });
   const badge = page.locator(".fps");
+  await showRates(page);
   await page.locator(".intro button").click();
   await badge.click({ timeout: 60000 });
   await expect(page.locator(".camera-rates")).toContainText(
@@ -338,6 +344,7 @@ async function checkSlowPreview(page, wide) {
       }
     };
   }, wide);
+  await showRates(page);
   await page.locator(".intro button").click();
   await page.locator(".fps").click({ timeout: 60000 });
   const rates = page.locator(".camera-rates");

@@ -99,6 +99,7 @@ export function Uzsl({
   useHands,
   continuous,
   contextual,
+  diagnostics,
   t,
   active,
   sessionOpen,
@@ -110,6 +111,7 @@ export function Uzsl({
   useHands: () => void;
   t: Words;
   contextual: boolean;
+  diagnostics: boolean;
   continuous: boolean;
   active: boolean;
   sessionOpen: boolean;
@@ -427,7 +429,7 @@ export function Uzsl({
 
   return (
     <>
-      {active && scores && <ScorePanel t={t} scores={scores} />}
+      {diagnostics && active && scores && <ScorePanel t={t} scores={scores} />}
       <div className="uzsl">
         <div className="caption">
           <div className="caption-text" role="status">
@@ -457,7 +459,7 @@ export function Uzsl({
               onClick={takeBack}
             >
               <Undo2 size={17} aria-hidden="true" />
-              {t.uzRemove}
+              <span>{t.uzRemove}</span>
             </button>
           )}
           <button
@@ -489,7 +491,7 @@ export function Uzsl({
             </div>
           )}
           {active && !continuous && phase === "collecting" && (
-            <div className="uz-review">
+            <div className="uz-review uz-late">
               <button className="test" onClick={() => finish.current?.()}>
                 {t.uzFinish}
               </button>

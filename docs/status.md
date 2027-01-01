@@ -163,3 +163,7 @@ A second encoder that sees finger angles and was trained with simulated camera f
 ## 2027-01-01 · First vocabulary batch
 
 The list grew from 20 to 35 words: family, health, travel, shopping and common verbs. In a two-signer simulation right insertions went from 79% to 76% and wrong ones stayed at 8%. A 50-word version was rejected because wrong insertions rose to 14%. See [selection and limits](uzsl-fewshot.md#growing-the-vocabulary). Real trials of the new words come next.
+
+## 2027-01-01 · Quieter phone screen
+
+The phone screen now shows the camera edge to edge, one capsule for pause and stop, the recognized word and one sheet with the message. Other sections moved to a menu. The analysis rate and raw scores appear only with “technical details” on in settings. Colours follow the iOS system palette. Checked in headless Chromium, not on an iPhone.

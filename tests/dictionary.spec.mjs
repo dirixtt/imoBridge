@@ -1,3 +1,4 @@
+import { menu } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 // Artificial dictionary records. Fail the clip request explicitly, with no third-party calls.
 const group = { slug: "7-test", uz: "Sinov", ru: "Проверка", en: "Test" };
@@ -26,6 +27,7 @@ test("local dictionary keeps search private, requests only one clip and inserts 
   ]) {
     await page.setViewportSize({ width, height: 760 });
     await page.locator("nav select").selectOption(code);
+    await menu(page);
     await page.locator(".dict-open").click();
     const dialog = page.locator(".dictionary");
     await expect(dialog).toBeVisible();
@@ -63,6 +65,7 @@ test("missing catalog leaves typing available and shows the source", async ({
     route.fulfill({ status: 404 }),
   );
   await page.goto("/");
+  await menu(page);
   await page.locator(".dict-open").click();
   await expect(page.locator(".dictionary [role=alert]")).toContainText(
     "npm run dictionary",

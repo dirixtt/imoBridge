@@ -1,4 +1,4 @@
-import { recognition } from "./preferences.mjs";
+import { recognition, menu } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
 
@@ -149,6 +149,7 @@ test("dialogs suspend capture, discard partial motion and respect a manual pause
   await expect(editor).toHaveValue("Test");
   const toggle = page.locator(".live-controls .primary");
   await toggle.click();
+  await menu(page);
   await page.locator(".open-guide").click();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-phase=off]")).toHaveCount(1);

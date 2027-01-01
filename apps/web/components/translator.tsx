@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   SlidersHorizontal,
   Copy,
+  Ellipsis,
   Check,
   AudioLines,
   BookOpen,
@@ -47,6 +48,8 @@ export function Translator({ speech: configured }: { speech: boolean }) {
   const message = history.at(-1)!;
   const [sample, setSample] = useState<File | null>(null);
   const [badFile, setBadFile] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
+  const [menu, showMenu] = useState(false);
   const settings = useRef<HTMLDialogElement>(null);
   const [options, change] = useState(defaults);
   const [configuring, configure] = useState(false);
@@ -154,7 +157,36 @@ export function Translator({ speech: configured }: { speech: boolean }) {
           </button>
         </nav>
       </header>
-      <nav className="tabs" aria-label="imoBridge">
+      <button
+        ref={more}
+        className="more"
+        aria-label={t.more}
+        aria-expanded={menu}
+        aria-controls="app-menu"
+        onClick={() => showMenu(!menu)}
+      >
+        <Ellipsis size={24} />
+      </button>
+      {menu && <div className="scrim" onClick={() => showMenu(false)} />}
+      <nav
+        id="app-menu"
+        className={menu ? "tabs open" : "tabs"}
+        aria-label="imoBridge"
+        onKeyDown={(event) => {
+          if (menu && event.key === "Escape") {
+            showMenu(false);
+            more.current?.focus();
+          }
+        }}
+        onClickCapture={(event) => {
+          // A dialog returns focus to the control that stays on screen.
+          const target = event.target as Element;
+          if (menu && target.closest(".tabs > button")) {
+            showMenu(false);
+            more.current?.focus();
+          }
+        }}
+      >
         <button
           className="dict-open"
           title={busy || mic.active ? t.dBusy : t.dOpen}

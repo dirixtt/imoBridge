@@ -228,5 +228,7 @@
   },
   "uzRemove": "Remove",
   "uzReplace": "Wrong word? Tap to replace it",
-  "callTab": "Call"
+  "callTab": "Call",
+  "more": "Menu",
+  "technical": "Technical details"
 }

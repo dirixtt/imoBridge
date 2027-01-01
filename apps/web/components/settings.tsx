@@ -1,4 +1,10 @@
-import { FlipHorizontal2, ScanFace, ScanLine, Workflow } from "lucide-react";
+import {
+  Activity,
+  FlipHorizontal2,
+  ScanFace,
+  ScanLine,
+  Workflow,
+} from "lucide-react";
 import type { Words } from "@/locales";
 
 export const defaults = {
@@ -7,6 +13,7 @@ export const defaults = {
   continuous: false,
   overlay: true,
   mirror: true,
+  diagnostics: false,
 };
 
 export type Preferences = typeof defaults;
@@ -31,6 +38,7 @@ export function CameraSettings({
       "overlay-control",
     ],
     ["mirror", t.mirror, FlipHorizontal2, "mirror-control"],
+    ["diagnostics", t.technical, Activity, "diagnostics-control"],
   ] as const;
   return (
     <section aria-labelledby="recognition-title">

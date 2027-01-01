@@ -208,9 +208,13 @@ export function CameraPanel({
         <div
           style={{
             // Let the picture run slightly past the stage instead of leaving
-            // bars. At most 6% is hidden on a side, and tracking sees it all.
-            width: "min(112cqw, " + ratio * 112 + "cqh)",
-            height: "min(112cqh, " + 112 / ratio + "cqw)",
+            // bars. Tracking still sees all of it.
+            width:
+              "min(var(--bleed) * 1cqw, " + ratio + " * var(--bleed) * 1cqh)",
+            height:
+              "min(var(--bleed) * 1cqh, " +
+              1 / ratio +
+              " * var(--bleed) * 1cqw)",
           }}
           className={
             "feed " +
@@ -242,7 +246,7 @@ export function CameraPanel({
             <i className={state === "live" ? "on" : ""} />
             {isError ? t.off : t[state]}
           </span>
-          {active && (
+          {active && options.diagnostics && (
             <button
               className="fps"
               aria-label={
@@ -328,7 +332,7 @@ export function CameraPanel({
           </div>
         )}
       </div>
-      {details && analyzing && metrics.rates && (
+      {options.diagnostics && details && analyzing && metrics.rates && (
         <div className="camera-rates">
           <span>
             {t.inputRate} <b>{metrics.rates.received ?? "—"}</b> FPS
@@ -394,6 +398,7 @@ export function CameraPanel({
           key={String(contextual) + String(continuous)}
           continuous={continuous}
           contextual={contextual}
+          diagnostics={options.diagnostics}
           t={t}
           // Load both workers after camera permission. A slow tracker should
           // not delay downloading the classifier on a fresh device.

@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { openSettings, closeSettings, recognition } from "./preferences.mjs";
+import {
+  openSettings,
+  closeSettings,
+  recognition,
+  showRates,
+} from "./preferences.mjs";
 import context from "../packages/recognition/uzsl-context.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
 
@@ -51,7 +56,8 @@ test("fresh mobile view keeps text, audio and camera private before start", asyn
       true,
     );
     await page.keyboard.press("Escape");
-    await expect(page.locator(".settings-open")).toBeFocused();
+    // The menu closes, so focus returns to the button that opened it.
+    await expect(page.locator(".more")).toBeFocused();
   }
   await page.locator(".entry textarea").fill("Salom");
   await page.getByRole("button", { name: "Copy text" }).click();
@@ -74,6 +80,7 @@ test("fresh camera retries an interrupted model file and keeps the model on paus
       : route.continue();
   });
   await page.goto("/");
+  await showRates(page);
   await page.locator(".intro button").click();
   const framing = page.locator("[data-phase=ready]");
   await expect(framing).toBeVisible({ timeout: 60000 });
