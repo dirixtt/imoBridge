@@ -7,6 +7,7 @@ import {
   packHands,
   resolveTitle,
   rankTitles,
+  rankWords,
   IsolatedSigns,
 } from "../packages/recognition/live.ts";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
@@ -222,4 +223,28 @@ test("the bundled classifier matches both pinned contracts", async () => {
   const digest = createHash("sha256").update(bytes).digest("hex");
   for (const contract of [policy, context])
     assert.equal(contract.sha256, digest);
+});
+
+test("a word just below the constant other score leads and is only proposed", () => {
+  const view = (scores) => {
+    const similarity = policy.labels.map((_, i) => scores[i] ?? 0.1);
+    similarity[0] = 0.45;
+    return { similarity, logits: similarity.map((x) => x * 16) };
+  };
+  const three = (scores) => Array(3).fill(view(scores));
+  const near = three({ 2: 0.4, 3: 0.25 });
+  assert.equal(rankTitles(near, policy)[0].id, 0);
+  assert.equal(resolveTitle(near, policy, false), null);
+  const ranked = rankWords(near, policy);
+  assert.equal(ranked.title, "Rahmat");
+  assert.equal(ranked.items[0].id, 2);
+  assert.ok(ranked.items.every(({ id }) => id > 0));
+  // Two close words need a choice. An unfamiliar movement stays other.
+  assert.equal(rankWords(three({ 2: 0.4, 3: 0.37 }), policy).title, undefined);
+  const far = rankWords(three({ 2: 0.25 }), policy);
+  assert.equal(far.title, undefined);
+  assert.equal(far.items[0].id, 0);
+  const split = [view({ 2: 0.6 }), view({ 3: 0.5 }), view({ 3: 0.35 })];
+  split[2].similarity[4] = 0.4;
+  assert.equal(rankWords(split, policy).title, undefined);
 });

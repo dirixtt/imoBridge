@@ -64,13 +64,17 @@
   "neutralMs": 375,
   "gapMs": 550,
   "reviewGapMs": 1100,
-  "decisionVersion": "fewshot-v1",
+  "decisionVersion": "fewshot-v2",
   "review": {
     "minFrames": 6,
     "sparseSimilarity": 0.5,
     "minDurationMs": 750,
     "confidence": 0.2,
-    "similaritySlack": 0.06
+    "similaritySlack": 0.06,
+    "likely": {
+      "similarity": 0.3,
+      "margin": 0.08
+    }
   },
   "sha256": "d04fc1bf8b596704de3b8278c1e84397d93a7bf5ac5d74d8b8192583cd19900c",
   "opset": 17,

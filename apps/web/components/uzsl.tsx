@@ -9,7 +9,7 @@ import {
 import { BookOpen, ExternalLink, Languages, X } from "lucide-react";
 import { insertDraft } from "@bridge/dictation/session";
 import {
-  rankTitles,
+  rankWords,
   type Candidate,
   resolveTitle,
   type Segment,
@@ -406,17 +406,16 @@ export function Uzsl({
             if (ignore) return;
             if (data.outputs.length !== (live ? 1 : contract.stable))
               return fail();
-            const items = rankTitles(data.outputs, contract);
+            const { items, title } = rankWords(data.outputs, contract);
             if (!items.length) return fail();
             setScores({ live, items });
             if (live) return;
             const result = resolveTitle(data.outputs, contract, reviewOnly);
-            if (!result) return show("unknown");
-            if ("word" in result) add(result.word);
-            else {
-              suggest(result.suggestion);
-              show("suggestion");
-            }
+            if (result && "word" in result) return add(result.word);
+            const proposal = result?.suggestion ?? title;
+            if (!proposal) return show("unknown");
+            suggest(proposal);
+            show("suggestion");
           } else fail();
         };
         worker.postMessage({

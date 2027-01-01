@@ -19,6 +19,8 @@ export type Policy = {
     minDurationMs: number;
     confidence: number;
     similaritySlack: number;
+    // Cosine floor and lead over the next word for a tentative title.
+    likely?: { similarity: number; margin: number };
   };
 };
 export type Output = { logits: number[]; similarity: number[] };
@@ -53,7 +55,11 @@ export type Candidate = { id: number; score: number };
 
 // Model outputs are uncalibrated. Include the background class in the
 // denominator and ranking. Never promote a preview to a text decision.
-export function rankTitles(results: Output[], policy: Policy): Candidate[] {
+export function rankTitles(
+  results: Output[],
+  policy: Policy,
+  limit = 3,
+): Candidate[] {
   if (results.length !== 1 && results.length !== policy.stable) return [];
   const totals = policy.labels.map(() => 0);
   for (const { logits, similarity } of results) {
@@ -74,7 +80,34 @@ export function rankTitles(results: Output[], policy: Policy): Candidate[] {
   return totals
     .map((total, id) => ({ id, score: total / results.length }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+    .slice(0, limit);
+}
+
+// Other is a constant, not a learned class, and a live camera scores below the
+// dictionary recordings. Compare the words with each other when one of them is
+// close enough, so that constant does not hide the closest title.
+export function rankWords(results: Output[], policy: Policy) {
+  const all = rankTitles(results, policy, policy.labels.length);
+  const likely = policy.review.likely;
+  if (!all.length || !likely) return { items: all.slice(0, 3) };
+  const words = policy.labels
+    .map((_, id) => ({
+      id,
+      mean: results.reduce((s, r) => s + r.similarity[id], 0) / results.length,
+    }))
+    .slice(1)
+    .sort((a, b) => b.mean - a.mean);
+  const [first, second] = words;
+  if (first.mean < likely.similarity) return { items: all.slice(0, 3) };
+  const items = all.filter(({ id }) => id > 0).slice(0, 3);
+  const votes = results.filter(({ similarity }) =>
+    similarity.every((x, id) => id === 0 || x <= similarity[first.id]),
+  ).length;
+  // Always a proposal to confirm, never text on its own.
+  return first.mean - second.mean >= likely.margin &&
+    votes * 3 >= results.length * 2
+    ? { items, title: policy.labels[first.id] }
+    : { items };
 }
 
 export type Decision = { word: string } | { suggestion: string } | null;

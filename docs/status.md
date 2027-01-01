@@ -143,3 +143,7 @@ UzSL can now check source timestamps before resizing widescreen frames when prev
 ## 2027-01-01 · Recognize a sign shown once
 
 Dictionary clips contain two performances each, and the former phase model rejected a single one. Replaced the classifiers with an [encoder pretrained on Slovo](uzsl-fewshot.md) that compares a sign with its dictionary example. One sign at a time with hands only is now the default, with the closest words offered as buttons. A physical webcam test is still pending.
+
+## 2027-01-01 · Propose the closest word instead of “other”
+
+A first live trial ranked “other” above the signed word. The app now [proposes a clearly leading word](uzsl-fewshot.md#proposals-below-the-strict-gate) for confirmation.
