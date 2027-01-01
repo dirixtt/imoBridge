@@ -28,7 +28,7 @@ test("fresh mobile view keeps text, audio and camera private before start", asyn
   await page.goto("/");
   await expect(page.getByText("Model yuklanmagan")).toHaveCount(0);
   await expect(
-    page.locator(".uz-scores, .camera-rates, .stream-review"),
+    page.locator(".uz-scores, .camera-rates, .uz-remove"),
   ).toHaveCount(0);
   for (const [lang, width] of [
     ["uz", 390],

@@ -142,7 +142,6 @@ test("dialogs suspend capture, discard partial motion and respect a manual pause
   await expect(page.locator("[data-phase=ready]")).toBeVisible();
   expect(await duringPreview()).toBeGreaterThan(0);
   await expect(editor).toHaveValue("Test");
-  await expect(page.locator(".uz-source li")).toHaveCount(0);
   const toggle = page.locator(".live-controls .primary");
   await toggle.click();
   await page.locator(".open-guide").click();
@@ -162,14 +161,13 @@ test("dialogs suspend capture, discard partial motion and respect a manual pause
   await page.locator(".live-controls .secondary").click();
 });
 
-test("synthetic signs preserve source words and discard results across a pause", async ({
+test("synthetic signs keep user edits and discard results across a pause", async ({
   page,
 }) => {
   await injectWorkers(page);
   await page.goto("/");
   await recognition(page);
   const draft = page.locator(".entry textarea");
-  const source = page.locator(".uz-source li");
   await draft.fill("Test");
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=ready]")).toBeVisible({
@@ -186,7 +184,6 @@ test("synthetic signs preserve source words and discard results across a pause",
   });
   await expect(page.locator("[data-phase=ready]")).toBeVisible();
   await expect(draft).toHaveValue("Test");
-  await expect(source).toHaveCount(0);
   expect(await page.evaluate(() => window.fixture)).toMatchObject({
     loads: 1,
     closed: 0,
@@ -196,15 +193,13 @@ test("synthetic signs preserve source words and discard results across a pause",
   await expect(draft).toHaveValue("Test Rahmat", { timeout: 25000 });
   await draft.fill("Rahmat!");
   await sign(3);
-  await expect(source).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
-  await expect(draft).toHaveValue("Rahmat! Yordam");
+  await expect(draft).toHaveValue("Rahmat! Yordam", { timeout: 25000 });
   await draft.fill("");
-  await expect(source).toHaveCount(0);
   await page.locator(".live-controls .secondary").click();
   await expect.poll(() => page.evaluate(() => window.fixture.closed)).toBe(1);
 });
 
-test("sparse dictionary matches require review and a manual end waits for neutral", async ({
+test("sparse dictionary matches enter at once, can be taken back and a manual end waits for neutral", async ({
   page,
 }) => {
   await injectWorkers(page);
@@ -213,7 +208,6 @@ test("sparse dictionary matches require review and a manual end waits for neutra
   await recognition(page);
   await page.locator("nav select").selectOption("ru");
   const draft = page.locator(".entry textarea");
-  const source = page.locator(".uz-source li");
   await draft.fill("Test");
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=ready]")).toBeVisible({
@@ -229,19 +223,20 @@ test("sparse dictionary matches require review and a manual end waits for neutra
       });
     });
   await sparse();
-  const candidate = page.locator(".uz-review strong");
-  await expect(candidate).toHaveText("Rahmat");
+  const caption = page.locator(".caption strong");
+  await expect(draft).toHaveValue("Test Rahmat");
+  await expect(caption).toHaveText("Rahmat");
+  // An uncertain word is marked as such, and one tap restores the draft.
+  await expect(page.locator("[data-phase=suggestion]")).toBeVisible();
+  await page.locator(".uz-remove").click();
+  await expect(caption).toHaveCount(0);
   await expect(draft).toHaveValue("Test");
-  await expect(source).toHaveCount(0);
-  await page.locator(".uz-review:not(.uz-manual) .test").click();
-  await expect(candidate).toHaveCount(0);
-  await expect(draft).toHaveValue("Test");
-  await sparse();
-  await expect(candidate).toHaveText("Rahmat");
   await draft.fill("Test!");
-  await page.locator(".uz-review .primary").click();
+  await sparse();
   await expect(draft).toHaveValue("Test! Rahmat");
-  await expect(source).toHaveText(["Rahmat"]);
+  // Typing after the word must not be undone by the button.
+  await draft.fill("Test! Rahmat.");
+  await expect(page.locator(".uz-remove")).toHaveCount(0);
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       period: 125,
@@ -252,8 +247,7 @@ test("sparse dictionary matches require review and a manual end waits for neutra
   );
   await page.waitForFunction(() => window.fixture.frames === 0);
   await page.getByRole("button", { name: "Завершить жест" }).click();
-  await expect(draft).toHaveValue("Test! Rahmat Yordam");
-  await expect(source).toHaveText(["Rahmat", "Yordam"]);
+  await expect(draft).toHaveValue("Test! Rahmat. Yordam");
   await page.evaluate(() =>
     Object.assign(window.fixture, { hold: false, frames: 15 }),
   );
@@ -302,7 +296,6 @@ test("live percentages use model scores and rejected titles stay manual", async 
   await expect(draft).toHaveValue("");
   await page.locator(".uz-manual button").first().click();
   await expect(draft).toHaveValue("Rahmat");
-  await expect(page.locator(".uz-source li")).toHaveCount(0);
   await page.evaluate(() =>
     Object.assign(window.fixture, { frames: 14, id: 0, logit: 10 }),
   );
@@ -345,7 +338,7 @@ test("a slow preview cannot overwrite the final decision or swallow its frames",
   await page.locator(".live-controls .secondary").click();
 });
 
-test("synthetic context requires framing and explicit acceptance even for a unanimous vote", async ({
+test("synthetic context requires framing and marks the inserted word for a check", async ({
   page,
 }) => {
   await injectWorkers(page);
@@ -371,10 +364,8 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   await expect(page.locator("[data-phase=suggestion]")).toBeVisible({
     timeout: 30000,
   });
-  await expect(draft).toHaveValue("");
-  await expect(page.locator(".uz-review strong")).toHaveText("Rahmat");
-  await page.locator(".uz-review .primary").click();
   await expect(draft).toHaveValue("Rahmat");
+  await expect(page.locator(".caption strong")).toHaveText("Rahmat");
   await page.evaluate(() => Object.assign(window.fixture, { hold: true }));
   await expect(page.locator("[data-phase=collecting]")).toBeVisible();
   await page.evaluate(() => (window.fixture.anchored = false));
@@ -391,14 +382,13 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   await page.locator(".live-controls .secondary").click();
 });
 
-test("rolling review keeps synthetic signs ordered and requires explicit approval", async ({
+test("rolling signs enter the draft in order and the last one can be removed", async ({
   page,
 }) => {
   await injectWorkers(page);
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
   const draft = page.locator(".entry textarea");
-  const review = page.locator(".stream-review li");
   await draft.fill("Test");
   await recognition(page, { rolling: true });
   await page.locator(".intro button").click();
@@ -408,7 +398,7 @@ test("rolling review keeps synthetic signs ordered and requires explicit approva
   await page.evaluate(() =>
     Object.assign(window.fixture, { replies: 1, frames: 500, id: 2 }),
   );
-  await expect(review).toHaveText(["Rahmat"], { timeout: 25000 });
+  await expect(draft).toHaveValue("Test Rahmat", { timeout: 25000 });
   await page.locator(".fps").click();
   await expect(page.locator(".camera-rates")).toContainText(
     /UzSL hisoblash vaqti [0-9.]+ ms/,
@@ -417,37 +407,34 @@ test("rolling review keeps synthetic signs ordered and requires explicit approva
   await page.evaluate(() => {
     window.fixture.id = 3;
   });
-  await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
+  await expect(draft).toHaveValue("Test Rahmat Yordam", { timeout: 25000 });
   await page.evaluate(() => {
     window.fixture.id = 8;
   });
-  await expect(review).toHaveText(["Rahmat", "Yordam", "Kutmoq"], {
+  await expect(draft).toHaveValue("Test Rahmat Yordam Kutmoq", {
     timeout: 25000,
   });
-  await expect(draft).toHaveValue("Test");
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
   ).toBe(true);
-  await review.first().locator("button").click();
-  await expect(review).toHaveText(["Yordam", "Kutmoq"]);
-  await page.locator(".stream-review .primary").click();
-  await expect(draft).toHaveValue("Test Yordam Kutmoq");
-  await expect(page.locator(".uz-source li")).toHaveText(["Yordam", "Kutmoq"]);
-  await page.locator(".stream-review .test").first().click();
-  await expect(review).toHaveText(["Kutmoq"], { timeout: 25000 });
+  await page.locator(".stream-repeat").click();
+  await expect(draft).toHaveValue("Test Rahmat Yordam Kutmoq Kutmoq", {
+    timeout: 25000,
+  });
+  await page.locator(".uz-remove").click();
+  await expect(draft).toHaveValue("Test Rahmat Yordam Kutmoq");
   await page.locator(".live-controls .primary").click();
-  await expect(review).toHaveCount(0);
-  await expect(draft).toHaveValue("Test Yordam Kutmoq");
+  await expect(draft).toHaveValue("Test Rahmat Yordam Kutmoq");
 });
 
-test("rolling review retains a word once through synthetic framing loss", async ({
+test("rolling mode inserts a word once through synthetic framing loss", async ({
   page,
 }) => {
   await injectWorkers(page);
   await page.goto("/");
   await recognition(page, { context: true, rolling: true });
   await page.locator(".intro button").click();
-  const review = page.locator(".stream-review li");
+  const draft = page.locator(".entry textarea");
   await expect(page.locator("[data-phase=framing]")).toBeVisible({
     timeout: 30000,
   });
@@ -459,7 +446,7 @@ test("rolling review retains a word once through synthetic framing loss", async 
       id: 2,
     }),
   );
-  await expect(review).toHaveText(["Rahmat"], { timeout: 25000 });
+  await expect(draft).toHaveValue("Rahmat", { timeout: 25000 });
   await page.evaluate(() => {
     window.fixture.anchored = false;
   });
@@ -471,12 +458,11 @@ test("rolling review retains a word once through synthetic framing loss", async 
   await page.waitForFunction(() => window.fixture.frames < 274, undefined, {
     timeout: 30000,
   });
-  await expect(review).toHaveText(["Rahmat"]);
+  await expect(draft).toHaveValue("Rahmat");
   await page.evaluate(() => {
     window.fixture.id = 3;
   });
-  await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
-  await expect(page.locator(".entry textarea")).toHaveValue("");
+  await expect(draft).toHaveValue("Rahmat Yordam", { timeout: 25000 });
   await page.locator(".live-controls .secondary").click();
 });
 
@@ -511,6 +497,39 @@ test("a delayed first hand cannot lock the next synthetic sign on startup", asyn
   await expect(page.locator(".entry textarea")).toHaveValue("Rahmat", {
     timeout: 25000,
   });
-  await expect(page.locator(".uz-source li")).toHaveText(["Rahmat"]);
+  await page.locator(".live-controls .secondary").click();
+});
+
+test("another likely word replaces the inserted one in place", async ({
+  page,
+}) => {
+  await injectWorkers(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  await recognition(page);
+  const draft = page.locator(".entry textarea");
+  await draft.fill("Test");
+  await page.locator(".intro button").click();
+  await expect(page.locator("[data-phase=ready]")).toBeVisible({
+    timeout: 30000,
+  });
+  // Low logits leave every word a visible share of the score.
+  await page.evaluate(() =>
+    Object.assign(window.fixture, {
+      replies: 1,
+      id: 2,
+      frames: 14,
+      logit: Math.log(22),
+    }),
+  );
+  await expect(draft).toHaveValue("Test Rahmat");
+  const options = page.locator(".uz-manual button");
+  const other = await options.first().textContent();
+  await options.first().click();
+  await expect(draft).toHaveValue("Test " + other);
+  await expect(page.locator(".caption strong")).toHaveText(other);
+  await expect(options.first()).toHaveText("Rahmat");
+  await page.locator(".uz-remove").click();
+  await expect(draft).toHaveValue("Test");
   await page.locator(".live-controls .secondary").click();
 });

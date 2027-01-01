@@ -1,14 +1,18 @@
 @import "tailwindcss";
 @source "../components";
 :root {
-  --blue: #235ded;
-  --ink: #16223c;
-  --sub: #566680;
-  --border: #dfe5ef;
+  /* Lapis and turquoise of glazed tiles on a cool stone ground. */
+  --blue: #1d4fd7;
+  --ink: #0f2138;
+  --sub: #4f627a;
+  --border: #d5dee6;
+  --stone: #edf2f4;
+  --night: #0c1d33;
+  --turquoise: #5fe0d3;
 }
 body {
   font-family: "Manrope Variable", Arial, sans-serif;
-  background: #f5f7fc;
+  background: var(--stone);
   color: var(--ink);
   font-size: 14px;
   font-weight: 550;
@@ -70,7 +74,7 @@ header {
   z-index: 5;
 }
 header .wrap {
-  height: 78px;
+  height: 68px;
 }
 .brand {
   font-weight: 820;
@@ -122,11 +126,11 @@ footer button:hover {
   border-color: #ffc4cc;
 }
 .title {
-  margin: 34px 0 24px;
+  margin: 22px 0 16px;
 }
 h1 {
-  font-size: clamp(28px, 2.5vw, 35px);
-  letter-spacing: -1.25px;
+  font-size: 26px;
+  letter-spacing: -0.8px;
   font-weight: 790;
   line-height: 1.35;
 }
@@ -153,9 +157,9 @@ h1 {
   container-type: size;
   background: radial-gradient(
     ellipse at 50% 41%,
-    #1a3969 0%,
-    #112446 41%,
-    #0b162c 85%
+    #17406a 0%,
+    #10294a 41%,
+    var(--night) 85%
   );
   isolation: isolate;
   position: relative;
@@ -183,7 +187,7 @@ h1 {
 .feed {
   margin: auto;
   overflow: hidden;
-  background: #0b1322;
+  background: var(--night);
 }
 .feed video {
   object-fit: contain;
@@ -372,14 +376,16 @@ textarea {
   width: 100%;
   resize: vertical;
   min-height: 118px;
-  padding: 16px 16px 8px;
-  font-size: 18px;
-  font-weight: 550;
+  padding: 18px 18px 8px;
+  font-size: clamp(20px, 1.9vw, 25px);
+  font-weight: 620;
+  letter-spacing: -0.3px;
   flex: 1;
   line-height: 1.55;
 }
 textarea::placeholder {
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 550;
   color: #708099;
 }
 .count {
@@ -522,9 +528,6 @@ blockquote {
   white-space: pre-wrap;
 }
 @media (min-width: 1050px) and (min-height: 920px) {
-  .title {
-    margin: 46px 0 30px;
-  }
   .view {
     min-height: 470px;
   }
@@ -566,10 +569,10 @@ blockquote {
     min-height: 385px;
   }
   .title {
-    margin: 24px 0 18px;
+    margin: 14px 0 12px;
   }
   header .wrap {
-    height: 67px;
+    height: 58px;
   }
   .brand {
     font-size: 22px;
@@ -599,9 +602,6 @@ blockquote {
 @media (max-width: 620px) {
   .wrap {
     width: 92%;
-  }
-  .title {
-    margin-top: 19px;
   }
   .mute {
     font-size: 12px;
@@ -1298,14 +1298,6 @@ footer button:disabled {
   color: #1e54d2;
   box-shadow: 0 1px 5px #10295120;
 }
-.uzsl .prediction {
-  padding: 15px 22px;
-}
-.uz-list {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-weight: 700;
-}
 .uz-dialog p {
   margin: 12px 0;
   color: #465a77;
@@ -1331,44 +1323,10 @@ footer button:disabled {
 .uz-words a:hover {
   text-decoration: underline;
 }
-.uzsl [data-phase="added"] {
-  color: #05704a;
-}
 @media (max-width: 540px) {
-  .uzsl .prediction {
-    padding-inline: 14px;
-    gap: 8px;
-  }
-  .uzsl .tile {
-    display: none;
-  }
-  .uz-mode,
-  .uz-list {
+  .uz-mode {
     font-size: 12px;
   }
-  .uz-list {
-    padding-inline: 7px;
-  }
-}
-
-.uz-source {
-  padding: 0 22px 12px;
-  color: #485b78;
-  font-size: 13px;
-}
-.uz-source ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin: 6px 0 0;
-}
-.uz-source li {
-  padding: 3px 9px;
-  color: #153975;
-  background: #edf3ff;
-  border-radius: 6px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
 }
 
 .uz-review {
@@ -1389,13 +1347,17 @@ footer button:disabled {
 
 /* Keep live scores next to the preview without covering hands or controls. */
 .camera > .view {
+  order: -3;
+}
+.camera > .camera-rates {
   order: -2;
 }
-.uz-scores {
+.camera > .uzsl {
   order: -1;
-  background: #f7faff;
-  border-bottom: 1px solid #dbe5f8;
-  padding: 12px 18px;
+}
+.uz-scores {
+  border-top: 1px solid var(--border);
+  padding: 12px 20px 14px;
   font-size: 13px;
   color: #142c57;
 }
@@ -1470,43 +1432,6 @@ footer button:disabled {
   font-size: 13px;
 }
 
-.stream-review {
-  margin: 14px 18px;
-  padding: 10px 14px;
-  border: 1px solid #c1d3fb;
-  border-radius: 14px;
-  background: #f4f8ff;
-  color: #193969;
-  font-size: 14px;
-}
-.stream-review > div:first-child,
-.stream-review ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.stream-review ol {
-  margin: 8px 0;
-}
-.stream-review li button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  min-height: 40px;
-  color: #123e98;
-  border-radius: 10px;
-  background: #e1ebff;
-  font-weight: 700;
-}
-.stream-review li button:hover {
-  background: #ccdeff;
-}
-.stream-review .uz-review {
-  margin: 6px 0 0;
-  padding: 0;
-}
-
 .speech-disabled:disabled {
   color: #7a879f;
 }
@@ -1514,8 +1439,7 @@ footer button:disabled {
 .feedback:empty {
   display: none;
 }
-.uz-scores li,
-.stream-review li {
+.uz-scores li {
   margin: 0;
 }
 .viewbar .fps {
@@ -1656,5 +1580,100 @@ footer button:disabled {
 @media (forced-colors: active) {
   .switches input {
     appearance: auto;
+  }
+}
+
+/* The recognized word reads like a subtitle under the picture. Its height is
+   fixed so the page does not jump between signs. */
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 98px;
+  padding: 12px 20px;
+  background: var(--night);
+  color: white;
+}
+.caption-text {
+  flex: 1;
+  min-width: 0;
+}
+.caption strong {
+  display: block;
+  font-size: clamp(27px, 3.3vw, 42px);
+  font-weight: 780;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  animation: caption-in 0.18s ease-out;
+}
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.caption .model {
+  margin: 0;
+  color: #c3d3e4;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.caption strong + .model {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.caption [data-phase="added"],
+.caption [data-phase="manual"] {
+  color: var(--turquoise);
+}
+.caption [data-phase="suggestion"] {
+  color: #ffd27a;
+}
+.caption-button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 13px;
+  gap: 7px;
+  border: 1px solid #45607f;
+  border-radius: 9px;
+  color: #e3edf7;
+  font-size: 14px;
+}
+.caption-button:hover {
+  background: #1b3552;
+}
+.caption + .uz-review {
+  margin-top: 14px;
+}
+@media (max-width: 540px) {
+  .caption {
+    min-height: 88px;
+    padding: 10px 14px;
+  }
+  .caption .model {
+    font-size: 15px;
+  }
+  .caption strong + .model {
+    font-size: 13px;
+  }
+  .caption-button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  /* The word needs the width more than the list does. */
+  .uz-remove + .uz-list {
+    display: none;
+  }
+  .workspace {
+    gap: 12px;
+  }
+  .entry textarea {
+    min-height: 84px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caption strong {
+    animation: none;
   }
 }

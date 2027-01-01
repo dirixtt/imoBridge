@@ -147,3 +147,7 @@ Dictionary clips contain two performances each, and the former phase model rejec
 ## 2027-01-01 · Propose the closest word instead of “other”
 
 A first live trial ranked “other” above the signed word. The app now [proposes a clearly leading word](uzsl-fewshot.md#proposals-below-the-strict-gate) for confirmation.
+
+## 2027-01-01 · Insert words at once and speak on the hosted demo
+
+The recognized word is shown as a large caption under the video and enters the draft without confirmation in every UzSL mode. One tap replaces or removes it. The hosted demo gained a speech endpoint that stays off until Azure credentials are set. It was built with the Vercel CLI and checked against a mocked Azure reply, not the real service.

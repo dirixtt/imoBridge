@@ -103,7 +103,7 @@ export function rankWords(results: Output[], policy: Policy) {
   const votes = results.filter(({ similarity }) =>
     similarity.every((x, id) => id === 0 || x <= similarity[first.id]),
   ).length;
-  // Always a proposal to confirm, never text on its own.
+  // The interface marks this title as uncertain.
   return first.mean - second.mean >= likely.margin &&
     votes * 3 >= results.length * 2
     ? { items, title: policy.labels[first.id] }

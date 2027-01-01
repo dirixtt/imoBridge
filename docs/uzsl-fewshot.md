@@ -29,7 +29,7 @@ The first two rows use an encoder trained without the tested signs and people. T
 
 ### Proposals below the strict gate
 
-First use on a live camera showed "other" ranked first and the signed word second. "Other" is a constant score of 0.45, not a learned class. When the strict gate rejects a sign, the app now compares the words with each other and proposes the best one if its mean similarity is at least 0.30 and leads the next word by 0.08. Such a word always needs a click. In the same two-signer simulation (651 signs, 93 outside the list), right proposals rose from 69% to 79%, wrong ones from 3% to 5%, and proposals for a word outside the list from 9% to 26%. The last figure is the cost of this change. These limits were also chosen on those recordings.
+First use on a live camera showed "other" ranked first and the signed word second. "Other" is a constant score of 0.45, not a learned class. When the strict gate rejects a sign, the app now compares the words with each other and proposes the best one if its mean similarity is at least 0.30 and leads the next word by 0.08. Such a word is marked as uncertain. In the same two-signer simulation (651 signs, 93 outside the list), right proposals rose from 69% to 79%, wrong ones from 3% to 5%, and proposals for a word outside the list from 9% to 26%. The last figure is the cost of this change, and since every proposal now enters the draft at once, such words must be removed by hand. These limits were also chosen on those recordings.
 
 **No measured webcam trial, fluent signer review or independent UzSL signer has been tested.** Consecutive-sign mode gives more false words than the default. Eshitmoq and Tinglamoq are the closest pair and are easily confused.
 

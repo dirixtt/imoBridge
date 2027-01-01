@@ -30,7 +30,17 @@ import { Dictionary } from "./dictionary";
 import { CameraSettings, defaults } from "./settings";
 import { CameraPanel } from "./camera";
 
-export function Translator({ speech }: { speech: boolean }) {
+export function Translator({ speech: configured }: { speech: boolean }) {
+  const [speech, allowSpeech] = useState(configured);
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_STATIC_DEMO) return;
+    const request = new AbortController();
+    fetch("/api/speech", { signal: request.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((status) => allowSpeech(status?.ready === true))
+      .catch(() => {});
+    return () => request.abort();
+  }, []);
   const [dictionary, showDictionary] = useState(false);
   const [lang, setLang] = useState<Language>("uz");
   const t = translations[lang];

@@ -1,4 +1,4 @@
-import type { SpeechProvider } from "./playback";
+import type { SpeechProvider } from "./playback.js";
 
 export function getProvider(): SpeechProvider | null {
   const key = process.env.AZURE_SPEECH_KEY?.trim();
@@ -41,7 +41,8 @@ export function getProvider(): SpeechProvider | null {
   };
 }
 export function speechHandler(provider: () => SpeechProvider | null) {
-  // Single-user local prototype. A process-wide cap also covers changing IPs.
+  // A process-wide cap also covers changing IPs. On a serverless host every
+  // instance has its own, so a hard limit must come from the Azure tier.
   let windowStart = 0,
     requests = 0;
   return async function handle(req: Request) {
@@ -54,7 +55,7 @@ export function speechHandler(provider: () => SpeechProvider | null) {
     if (
       (site && site !== "same-origin" && site !== "none") ||
       (req.headers.has("origin") &&
-        req.headers.get("origin") !== target.protocol + "//" + host)
+        URL.parse(req.headers.get("origin")!)?.host !== host)
     )
       return empty(403);
     if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
@@ -103,4 +104,14 @@ export function speechHandler(provider: () => SpeechProvider | null) {
       return empty(502);
     }
   };
+}
+
+// A static page cannot read the server settings, so it asks once on load.
+// Only whether speech is set up is public, never the key or region.
+export function speechStatus(provider: () => SpeechProvider | null) {
+  return () =>
+    Response.json(
+      { ready: !!provider() },
+      { headers: { "Cache-Control": "no-store" } },
+    );
 }
