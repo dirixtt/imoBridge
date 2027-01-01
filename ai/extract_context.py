@@ -11,7 +11,7 @@ import time
 import mediapipe as mp
 import numpy as np
 
-from pilot_sources import ROOT, ALLOWED, fetch
+from pilot_sources import ROOT, INVENTORY, ALLOWED, fetch
 from extract_hands import WIDTH, HEIGHT, FPS, MAX_SEC
 
 HAND = "1c454b1f487e6a9f46d1e2cda05454c00189735d250e427d3b472e30c843ede1"
@@ -69,7 +69,7 @@ def extract(file, output):
 
 def main():
     directory = Path(os.environ["PRIVATE_TRACKS"])
-    records = json.loads((ROOT / "private/uzsl-v2/sources.json").read_text())
+    records = json.loads(INVENTORY.read_text(encoding="utf8"))
     for i, r in enumerate(records):
         dest = directory / f"{i}.npz"
         if dest.exists():

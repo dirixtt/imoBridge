@@ -1,6 +1,6 @@
 # One-example UzSL classifier
 
-`uzsl-v5-fewshot` replaces the v3 classifiers, the phase verifier and the learned start detector in the app.
+`uzsl-v6-fewshot` replaces the v3 classifiers, the phase verifier and the learned start detector in the app.
 
 ## Why the previous version failed at the camera
 
@@ -41,15 +41,33 @@ So the shipped app rule is about as accurate as before in this simulation, and t
 
 Each analysis takes about 5 ms per window in single-threaded WASM on the test machine. The weights grew from 2.3 to 4.7 MB.
 
+### Growing the vocabulary
+
+`uzsl-v6-fewshot` has 35 words. The encoders are the same as in v5, so adding a word only needs its dictionary clip. All 15 new words have one clip, except Metro (three clips) and Narx (two).
+
+63 everyday titles were compared first. Three more pages could not be read. A word was kept back if its reference reached 0.5 cosine with a word in the list, for example Ko‘mak and Yordam (0.86), Yubormoq and Eshitmoq (0.68), Kelmoq and Javob bermoq (0.64). Of the 30 that were left, the 15 that won least often on 1,500 unrelated Slovo signs were added.
+
+Each row adds one tested word, recorded by another dictionary signer, to the real app list. It uses the app gates on 119 recordings (116 for 50 words).
+
+| List | Right | Wrong | Unsure | Proposal for a sign outside the list |
+| --- | --- | --- | --- | --- |
+| 20 words (v5) | 79% | 8% | 13% | 34% |
+| **35 words (v6), floor 0.35** | **76%** | **8%** | **16%** | **35%** |
+| 50 words, floor 0.30 | 69% | 14% | 17% | 42% |
+
+The batch size and the floor were chosen on these recordings. The new words themselves have not been tested with another signer. In the browser, 18 clips of them shown through a simulated camera were all inserted correctly, but these clips are also their references.
+
+Held back for now: Ota, Oila, Bemor, Dori, Yo‘tal, Mashina, Pul, Bormoq, Bilmoq, Ishlamoq, Dam olmoq, Topmoq, Unutmoq, Ochmoq, Yopmoq. They are distinct from the list but attract unrelated signs. A second recording by another signer or a stronger encoder should come before the next batch.
+
 ### Proposals below the strict gate
 
-First use on a live camera showed "other" ranked first and the signed word second. "Other" is a constant score of 0.45, not a learned class. When the strict gate rejects a sign, the app now compares the words with each other and proposes the best one if its mean similarity is at least 0.30 and leads the next word by 0.08. Such a word is marked as uncertain. In the same two-signer simulation (651 signs, 93 outside the list), v4 right proposals rose from 69% to 79%, wrong ones from 3% to 5%, and proposals for a word outside the list from 9% to 26%. The last figure is the cost of this change, and since every proposal now enters the draft at once, such words must be removed by hand. These limits were also chosen on those recordings.
+First use on a live camera showed "other" ranked first and the signed word second. "Other" is a constant score of 0.45, not a learned class. When the strict gate rejects a sign, the app now compares the words with each other and proposes the best one if its mean similarity is at least 0.35 (0.30 before v6) and leads the next word by 0.08. Such a word is marked as uncertain. In the same two-signer simulation (651 signs, 93 outside the list), v4 right proposals rose from 69% to 79%, wrong ones from 3% to 5%, and proposals for a word outside the list from 9% to 26%. The last figure is the cost of this change, and since every proposal now enters the draft at once, such words must be removed by hand. These limits were also chosen on those recordings.
 
 **No measured webcam trial, fluent signer review or independent UzSL signer has been tested.** Consecutive-sign mode gives more false words than the default. Eshitmoq and Tinglamoq are the closest pair and are easily confused.
 
 ## Reproduce
 
-Put `slovo_mediapipe.json` and `annotations.csv` from Slovo in `private/slovo`, prepare the v2 inventory and tracks with `ai/pilot_sources.py` and `ai/extract_context.py`, then run
+Put `slovo_mediapipe.json` and `annotations.csv` from Slovo in `private/slovo`, prepare the v3 inventory and tracks with `ai/pilot_sources.py` and `ai/extract_context.py`, then run
 
 ```bash
 python ai/slovo.py
@@ -58,8 +76,8 @@ python ai/train_encoder.py
 PRIVATE_TRACKS=private/tracks python ai/export_fewshot.py
 ```
 
-Set `IMOBRIDGE_PILOT=v2` first. Add `--holdout` to train without the tested signs and people. Thresholds are in `ai/fewshot_gates.json`.
+Set `IMOBRIDGE_PILOT=v3` first, or v2 for the 20-word inventory. Add `--holdout` to train without the tested signs and people. Thresholds are in `ai/fewshot_gates.json`.
 
 ## Rights
 
-The encoder is a modified derivative of Slovo by Alexander Kapitanov, Karina Kvanchiani, Alexander Nagaev and Elizaveta Petrova. Slovo uses its own [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf), reworked from CC BY-SA 4.0. `packages/recognition/uzsl-v5.bin` is provided under the same license, without warranty. No Slovo or dictionary recordings or landmarks are included. Dictionary reference vectors fall under the [SHAROIT PLYUS permission](sharoit-plyus.md).
+The encoder is a modified derivative of Slovo by Alexander Kapitanov, Karina Kvanchiani, Alexander Nagaev and Elizaveta Petrova. Slovo uses its own [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf), reworked from CC BY-SA 4.0. `packages/recognition/uzsl-v6.bin` is provided under the same license, without warranty. No Slovo or dictionary recordings or landmarks are included. Dictionary reference vectors fall under the [SHAROIT PLYUS permission](sharoit-plyus.md).

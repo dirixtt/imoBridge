@@ -1,5 +1,6 @@
 import { recognition } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
+import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
 
 // Synthetic camera and injected worker replies only. Tests the real segment
 // gate, UI and pause boundary, not the model's recognition quality.
@@ -76,7 +77,11 @@ async function injectWorkers(page) {
         }
         const outputs = samples.map(() => ({
           logits: this.labels.map((_, i) =>
-            i === state.id ? (state.logit ?? 14) : 0,
+            i === state.id
+              ? (state.logit ?? 14)
+              : i === state.rival
+                ? state.logit - 1
+                : 0,
           ),
           similarity: this.labels.map(() => state.sim ?? 1),
         }));
@@ -274,15 +279,17 @@ test("live percentages use model scores and rejected titles stay manual", async 
     timeout: 45000,
   });
   await expect(panel.locator("li")).toHaveCount(0);
-  await page.evaluate(() =>
-    Object.assign(window.fixture, {
-      frames: 12,
-      hold: true,
-      replies: 1,
-      id: 2,
-      logit: Math.log(20),
-      sim: 0.2,
-    }),
+  await page.evaluate(
+    (others) =>
+      Object.assign(window.fixture, {
+        frames: 12,
+        hold: true,
+        replies: 1,
+        id: 2,
+        logit: Math.log(others),
+        sim: 0.2,
+      }),
+    policy.labels.length - 1,
   );
   await expect(panel.locator("li")).toHaveCount(3);
   await expect(panel.locator("li").first()).toHaveText("Rahmat50%");
@@ -352,7 +359,7 @@ test("synthetic context requires framing and marks the inserted word for a check
   });
   expect(
     await page.evaluate(() => [window.fixture.mode, window.fixture.version]),
-  ).toEqual(["context", "uzsl-v5-fewshot-context"]);
+  ).toEqual(["context", "uzsl-v6-fewshot-context"]);
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       replies: 1,
@@ -374,7 +381,7 @@ test("synthetic context requires framing and marks the inserted word for a check
   await recognition(page);
   await expect
     .poll(() => page.evaluate(() => window.fixture.version))
-    .toBe("uzsl-v5-fewshot");
+    .toBe("uzsl-v6-fewshot");
   await expect(draft).toHaveValue("Rahmat");
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
@@ -513,13 +520,14 @@ test("another likely word replaces the inserted one in place", async ({
   await expect(page.locator("[data-phase=ready]")).toBeVisible({
     timeout: 30000,
   });
-  // Low logits leave every word a visible share of the score.
+  // A close rival keeps a visible share of the score.
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       replies: 1,
       id: 2,
       frames: 14,
-      logit: Math.log(22),
+      logit: 6,
+      rival: 3,
     }),
   );
   await expect(draft).toHaveValue("Test Rahmat");

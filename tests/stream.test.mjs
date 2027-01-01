@@ -20,7 +20,10 @@ function output(id, sim = 1) {
   };
 }
 function order(id) {
-  return phases.labels.map((_, i) => (i === id ? 14 : 0));
+  // One output per class, then three for altered motion.
+  return Array.from({ length: model.labels.length + 3 }, (_, i) =>
+    i === id ? 14 : 0,
+  );
 }
 function simulation() {
   const stream = new RollingSigns(model, phases.rollingMargin),

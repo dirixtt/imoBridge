@@ -11,7 +11,12 @@ const context = JSON.parse(
 // Both input modes share one classifier, stored next to its contract.
 if (
   [baseline, context].some(
-    (p) => p.batchAxis !== 0 || p.maxBatch !== 16 || p.labels.length !== 21,
+    (p) =>
+      p.batchAxis !== 0 ||
+      p.maxBatch !== 16 ||
+      p.labels.length < 2 ||
+      p.paths.length !== p.labels.length ||
+      p.similarity.length !== p.labels.length,
   ) ||
   baseline.sha256 !== context.sha256 ||
   JSON.stringify(context.labels) !== JSON.stringify(baseline.labels) ||
@@ -29,7 +34,7 @@ for (const asset of [
     dir + "/" + asset,
   );
 }
-const bytes = await readFile("packages/recognition/uzsl-v5.bin");
+const bytes = await readFile("packages/recognition/uzsl-v6.bin");
 if (createHash("sha256").update(bytes).digest("hex") !== baseline.sha256)
   throw Error("UzSL digest mismatch");
 await writeFile(dir + "/" + baseline.sha256 + ".onnx", bytes);

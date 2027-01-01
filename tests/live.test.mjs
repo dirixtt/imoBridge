@@ -134,8 +134,11 @@ test("manual ending and interruptions require neutral and cannot double insert",
 });
 
 test("model scores average softmax over all classes, including other", () => {
+  const others = policy.labels.length - 1;
   const view = (id) => ({
-    logits: policy.labels.map((_, i) => 1000 + (id === i ? Math.log(20) : 0)),
+    logits: policy.labels.map(
+      (_, i) => 1000 + (id === i ? Math.log(others) : 0),
+    ),
     similarity: policy.labels.map(() => 1),
   });
   const [top] = rankTitles([view(2)], policy);
@@ -145,7 +148,7 @@ test("model scores average softmax over all classes, including other", () => {
   assert.equal(ranked.length, 3);
   assert.equal(ranked[0].id, 0);
   assert.equal(ranked[1].id, 2);
-  assert.ok(Math.abs(ranked[0].score - 1.025 / 3) < 1e-10);
+  assert.ok(Math.abs(ranked[0].score - (1 + 0.5 / others) / 3) < 1e-10);
   const invalid = view(1);
   invalid.logits[2] = NaN;
   assert.deepEqual(rankTitles([invalid], policy), []);
@@ -219,7 +222,7 @@ test("12–16 second motions require review and an overrun requires release", ()
 });
 
 test("the bundled classifier matches both pinned contracts", async () => {
-  const bytes = await readFile("packages/recognition/uzsl-v5.bin");
+  const bytes = await readFile("packages/recognition/uzsl-v6.bin");
   const digest = createHash("sha256").update(bytes).digest("hex");
   for (const contract of [policy, context])
     assert.equal(contract.sha256, digest);

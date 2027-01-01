@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-v5-fewshot-context",
+  "version": "uzsl-v6-fewshot-context",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -22,7 +22,22 @@
     "So‘ramoq",
     "To‘xtamoq",
     "Tushuntirmoq",
-    "Yozmoq"
+    "Yozmoq",
+    "Bola",
+    "Qo‘shni",
+    "Shifoxona",
+    "Kasal bo‘lmoq",
+    "Politsiya",
+    "Avtobus",
+    "Metro",
+    "Aeroport",
+    "Narx",
+    "Do‘kon",
+    "Uchrashuv",
+    "Ketmoq",
+    "Qaytmoq",
+    "Olmoq",
+    "Qidirmoq"
   ],
   "paths": [
     "",
@@ -45,7 +60,22 @@
     "20-tez-tez-islatiladigan-sozlar/1799-soramoq",
     "20-tez-tez-islatiladigan-sozlar/1815-toxtamoq",
     "20-tez-tez-islatiladigan-sozlar/1819-tushuntirmoq",
-    "20-tez-tez-islatiladigan-sozlar/1842-yozmoq"
+    "20-tez-tez-islatiladigan-sozlar/1842-yozmoq",
+    "8-oila/252-bola",
+    "11-mahalla/842-qoshni",
+    "9-sifoxona/513-shifoxona",
+    "20-tez-tez-islatiladigan-sozlar/1744-kasal-bolmoq",
+    "19-huquq/1660-politsiya",
+    "13-transport/1023-avtobus",
+    "13-transport/1067-metro",
+    "13-transport/1011-aeroport",
+    "13-transport/1075-narx-1075",
+    "15-bozor-va-bozorlik/1294-dokon",
+    "7-tanisuv/236-uchrashuv",
+    "20-tez-tez-islatiladigan-sozlar/1748-ketmoq",
+    "20-tez-tez-islatiladigan-sozlar/1774-qaytmoq",
+    "20-tez-tez-islatiladigan-sozlar/1758-olmoq",
+    "20-tez-tez-islatiladigan-sozlar/1775-qidirmoq"
   ],
   "source": "SHAROIT PLYUS, https://imo-ishora.uz/dictionary. Encoder pretrained on Slovo, https://github.com/hukenovs/slovo",
   "shape": [1, 24, 2, 43],
@@ -58,6 +88,7 @@
   "confidence": 0.35,
   "similarity": [
     1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+    0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
     0.5, 0.5, 0.5, 0.5, 0.5, 0.5
   ],
   "stable": 3,
@@ -72,11 +103,11 @@
     "confidence": 0.2,
     "similaritySlack": 0.06,
     "likely": {
-      "similarity": 0.3,
+      "similarity": 0.35,
       "margin": 0.08
     }
   },
-  "sha256": "cd5834590f590b892c159e572a1e0cb6eb02778e28101cc55a39fb076ede3663",
+  "sha256": "892e5d3ae732296e83010a4c0afa08ee8f2907019faf2e5f72116d2b0e3df386",
   "opset": 17,
   "handDigest": "1c454b1f487e6a9f46d1e2cda05454c00189735d250e427d3b472e30c843ede1",
   "poseDigest": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",

@@ -13,7 +13,9 @@ test("UzSL list fits small screens and links to each reference", async ({
     await page.locator(".uz-list").click();
     const d = page.locator(".uz-dialog");
     await expect(d).toBeVisible();
-    await expect(d.locator(".uz-words a")).toHaveCount(20);
+    await expect(d.locator(".uz-words a")).toHaveCount(
+      policy.labels.length - 1,
+    );
     expect(await d.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     );
@@ -40,7 +42,7 @@ test("real UzSL worker and WASM accept the pinned model and handle a synthetic b
       w.postMessage({ load: contract });
     });
   }, policy);
-  expect(result.outputs[0].logits).toHaveLength(21);
+  expect(result.outputs[0].logits).toHaveLength(policy.labels.length);
   expect(result.outputs[0].similarity.every(Number.isFinite)).toBe(true);
 });
 test("a corrupted model fails closed and leaves the editor available", async ({

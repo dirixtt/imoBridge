@@ -18,7 +18,10 @@ const choice = {
   logits: model.labels.map((_, id) => (id === 2 ? 14 : 0)),
   similarity: model.labels.map(() => 1),
 };
-const order = phases.labels.map((_, id) => (id === 2 ? 14 : 0));
+// One output per class, then three for altered motion.
+const order = Array.from({ length: model.labels.length + 3 }, (_, id) =>
+  id === 2 ? 14 : 0,
+);
 
 function replay(rolling, fps, length, pause) {
   const gate = rolling

@@ -1,6 +1,6 @@
 // Single-threaded, same-origin CPU inference. Accept only the pinned release.
 importScripts("/uzsl/ort.wasm.min.js");
-let session, maxBatch;
+let session, maxBatch, classes;
 // A fresh browser needs several small pinned files. Retry one interrupted
 // download or corrupt cache entry without ever accepting unverified bytes.
 async function download(contract, stage) {
@@ -68,14 +68,18 @@ async function infer(samples) {
         if (
           t.dims.length !== 2 ||
           t.dims[0] !== count ||
-          t.dims[1] !== 21 ||
+          t.dims[1] !== classes ||
           !t.data.every(Number.isFinite)
         )
           throw Error();
       }
       return samples.map((_, i) => ({
-        logits: Array.from(logits.data.subarray(i * 21, (i + 1) * 21)),
-        similarity: Array.from(similarity.data.subarray(i * 21, (i + 1) * 21)),
+        logits: Array.from(
+          logits.data.subarray(i * classes, (i + 1) * classes),
+        ),
+        similarity: Array.from(
+          similarity.data.subarray(i * classes, (i + 1) * classes),
+        ),
       }));
     } finally {
       logits.dispose();
@@ -91,10 +95,11 @@ self.onmessage = async ({ data }) => {
       if (
         data.load.batchAxis !== 0 ||
         data.load.maxBatch !== 16 ||
-        data.load.labels.length !== 21
+        !(data.load.labels.length > 1)
       )
         throw Error();
       maxBatch = data.load.maxBatch;
+      classes = data.load.labels.length;
       if (!self.crypto?.subtle || typeof WebAssembly !== "object")
         throw Object.assign(Error(), { stage: "unsupported" });
       const main = await download(

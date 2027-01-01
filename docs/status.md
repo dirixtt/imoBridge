@@ -159,3 +159,7 @@ The page no longer scrolls. The camera fills the stage, and the message, tabs an
 ## 2027-01-01 · Average two sign encoders
 
 A second encoder that sees finger angles and was trained with simulated camera faults now works beside the first. With unseen Slovo signs and people, 20-word accuracy rose from 84.8% to 88.6%. Across two UzSL dictionary signers and 47 words it rose from 66.0% to 69.7% under simulated faults. The final app rule changed little. See [all figures and limits](uzsl-fewshot.md#checks). Real camera trials with several signers come next.
+
+## 2027-01-01 · First vocabulary batch
+
+The list grew from 20 to 35 words: family, health, travel, shopping and common verbs. In a two-signer simulation right insertions went from 79% to 76% and wrong ones stayed at 8%. A 50-word version was rejected because wrong insertions rose to 14%. See [selection and limits](uzsl-fewshot.md#growing-the-vocabulary). Real trials of the new words come next.

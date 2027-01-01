@@ -8,14 +8,24 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPANDED = os.environ.get("IMOBRIDGE_PILOT") == "v2"
-WORK = ROOT / "private" / ("uzsl-v2" if EXPANDED else "pilot")
+PILOT = os.environ.get("IMOBRIDGE_PILOT")
+EXPANDED = PILOT in ("v2", "v3")
+WORK = ROOT / "private" / (f"uzsl-{PILOT}" if EXPANDED else "pilot")
+# Inventory read by the landmark and export tools.
+INVENTORY = ROOT / "private" / ("uzsl-v3" if PILOT == "v3" else "uzsl-v2") / "sources.json"
 # Keep titles as given. Distinct dictionary IDs are not necessarily distinct examples.
 POSITIVE = (229, 851, 335, 877, 233, 1805, 1727, 1731, 1742, 1755, 1778, 1803, 1811, 1818)
 OTHER = (586, 1067, 140)
 if EXPANDED:
     POSITIVE += (1720, 1725, 1751, 1786, 1799, 1815, 1819, 1842)
     OTHER += (1723, 1738, 1754, 1764, 1766, 1791, 1840, 1843)
+if PILOT == "v3":
+    # First batch of everyday words. Each reference stays below 0.5 cosine with every
+    # other word and rarely wins on unrelated Slovo signs. docs/uzsl-fewshot.md has the
+    # comparison and the words held back.
+    POSITIVE += (252, 842, 513, 1744, 1660, 1023, 1067, 1011, 1075, 1338, 1294, 236, 1748,
+                 1774, 1758, 1775)
+    OTHER = ()
 BASE = "https://imo-ishora.uz/dictionary/"
 ALLOWED = r"https://dkn3dg181el03\.cloudfront\.net/uzsl/public/dictionary/[a-zA-Z0-9_/-]+\.mp4"
 

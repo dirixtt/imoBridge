@@ -4,7 +4,7 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 
 ## [Test UzSL Beta](https://imobridge.vercel.app)
 
-1. Open **20 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
+1. Open **35 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
 2. Close the list and press **Kamerani yoqish**. Recognition loads after camera access. Keep your face, shoulders and hands in view. A fresh page starts in UzSL Beta with one sign at a time, landmarks and a mirrored preview. The model sees unmirrored coordinates.
 3. Show **Salomlashish**, **Rahmat** or **Yordam** once, then move your hands out of view or press **Ishorani yakunlash**. The word appears under the video and goes straight into the editable message. An uncertain word is marked. Tap another likely word to replace it or **Olib tashlash** to take it back. If two words are too close, choose one. Speech always requires a separate action. On the hosted demo, **Nusxalash** copies text to the clipboard.
 
@@ -116,4 +116,4 @@ Keep credentials, participant material, extracted landmarks, recordings, consent
 
 ## Vercel test site
 
-Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. For speech, add `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` in the Vercel project settings and redeploy. `api/speech.ts` then serves the same handler as the local app. The endpoint is public, and its request cap applies per server instance, so use a free Azure tier or set a spending limit. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. The UzSL weights are stored in `packages/recognition/uzsl-v5.bin`. The private catalog and training records are excluded. See /licenses.txt on the site for notices.
+Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. For speech, add `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` in the Vercel project settings and redeploy. `api/speech.ts` then serves the same handler as the local app. The endpoint is public, and its request cap applies per server instance, so use a free Azure tier or set a spending limit. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. The UzSL weights are stored in `packages/recognition/uzsl-v6.bin`. The private catalog and training records are excluded. See /licenses.txt on the site for notices.
