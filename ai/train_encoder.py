@@ -1,4 +1,7 @@
-"""Pretrain the sign encoder on Slovo.
+"""Pretrain a sign encoder on Slovo.
+
+The default variant sees finger angles and is trained with live-camera damage
+and a class margin. --plain trains the variant without them. The app uses both.
 
 --holdout keeps 200 signs and half of the less frequent signers out of training
 and reports 20-way accuracy on those unseen signs and unseen people.
@@ -49,7 +52,9 @@ def main():
     parser.add_argument("--holdout", action="store_true")
     parser.add_argument("--epochs", type=int, default=40)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--plain", action="store_true")
     args = parser.parse_args()
+    margin = 0 if args.plain else MARGIN
     torch.set_num_threads(args.threads)
     torch.manual_seed(SEED)
     with np.load(ROOT / "private/slovo/slovo.npz") as data:
@@ -63,7 +68,7 @@ def main():
     rows = np.flatnonzero(~heldout & np.array([w not in unseen for w in word]))
     names = {w: i for i, w in enumerate(sorted(set(word[rows])))}
     y = torch.tensor([names.get(w, -1) for w in word])
-    net = SignEncoder()
+    net = SignEncoder(angles=not args.plain)
     head = torch.nn.Parameter(torch.randn(len(names), 192))
     steps, size = len(rows) // 256, 256
     opt = torch.optim.AdamW([*net.parameters(), head], 2e-3, weight_decay=0.05)
@@ -73,8 +78,8 @@ def main():
         order, total = torch.from_numpy(rng.permutation(rows)), 0
         for k in range(steps):
             i = order[k * size:(k + 1) * size]
-            cosine = net(augment(x[i])) @ F.normalize(head, dim=-1).T
-            cosine = cosine - MARGIN * F.one_hot(y[i], len(names))
+            cosine = net(augment(x[i], camera=not args.plain)) @ F.normalize(head, dim=-1).T
+            cosine = cosine - margin * F.one_hot(y[i], len(names))
             loss = F.cross_entropy(22 * cosine, y[i], label_smoothing=0.1)
             if not torch.isfinite(loss):
                 raise ValueError("Training diverged")
@@ -86,7 +91,7 @@ def main():
         if epoch % 5 == 4 or epoch == args.epochs - 1:
             print(epoch + 1, round(total / steps, 3), flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    torch.save(net.state_dict(), OUT / ("holdout.pt" if args.holdout else "encoder.pt"))
+    torch.save(net.state_dict(), OUT / (("holdout-" if args.holdout else "") + ("plain.pt" if args.plain else "fingers.pt")))
     if args.holdout:
         evaluate(net, x, word, person, unseen, heldout)
 

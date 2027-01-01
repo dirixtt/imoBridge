@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-v4-fewshot",
+  "version": "uzsl-v5-fewshot",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -76,7 +76,7 @@
       "margin": 0.08
     }
   },
-  "sha256": "d04fc1bf8b596704de3b8278c1e84397d93a7bf5ac5d74d8b8192583cd19900c",
+  "sha256": "cd5834590f590b892c159e572a1e0cb6eb02778e28101cc55a39fb076ede3663",
   "opset": 17,
   "maxBatch": 16,
   "batchAxis": 0,

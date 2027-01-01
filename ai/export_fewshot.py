@@ -1,6 +1,6 @@
-"""Build the browser classifier from the encoder and one dictionary entry per word.
+"""Build the browser classifier from both encoders and one dictionary entry per word.
 
-Needs private/encoder/encoder.pt, the v2 inventory and its landmark arrays.
+Needs private/encoder/plain.pt and fingers.pt, the v2 inventory and its landmark arrays.
 Words are compared with the dictionary views by cosine similarity, so adding
 another recording of a word never requires training the encoder again.
 """
@@ -23,6 +23,22 @@ from sign_encoder import STEPS, SignEncoder
 PACKAGE = ROOT / "packages/recognition"
 SCALE = 16
 REJECT = 0.45
+
+
+class Pair(nn.Module):
+    """Both encoders side by side. Their mistakes differ, so the mean cosine is
+    steadier than either one."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = nn.ModuleList()
+        for name in ("plain", "fingers"):
+            part = SignEncoder(angles=name == "fingers")
+            part.load_state_dict(torch.load(ROOT / f"private/encoder/{name}.pt", weights_only=True))
+            self.parts.append(part)
+
+    def forward(self, hands):
+        return torch.cat([part(hands) for part in self.parts], -1) / len(self.parts) ** 0.5
 
 
 class FewShot(nn.Module):
@@ -59,9 +75,7 @@ def halve(path):
 
 
 def main():
-    encoder = SignEncoder()
-    encoder.load_state_dict(torch.load(ROOT / "private/encoder/encoder.pt", weights_only=True))
-    encoder.eval()
+    encoder = Pair().eval()
     policy = json.loads((PACKAGE / "uzsl-model.json").read_text())
     labels = policy["labels"]
     records = json.loads((ROOT / "private/uzsl-v2/sources.json").read_text())
@@ -79,13 +93,13 @@ def main():
         centers = torch.stack([torch.stack([v[k % len(v)] for k in range(most)]) for v in found.values()])
         model = FewShot(encoder, centers).eval()
         close = centers.flatten(0, 1) @ centers.flatten(0, 1).T
-    out = ROOT / "private/encoder/uzsl-v4.onnx"
+    out = ROOT / "private/encoder/uzsl-v5.onnx"
     torch.onnx.export(model, torch.zeros(2, STEPS, 2, 43), out, input_names=["hands"],
                       output_names=["logits", "similarity"], opset_version=17, dynamo=False,
                       dynamic_axes={k: {0: "batch"} for k in ("hands", "logits", "similarity")})
     halve(out)
     digest = sha256(out.read_bytes()).hexdigest()
-    (PACKAGE / "uzsl-v4.bin").write_bytes(out.read_bytes())
+    (PACKAGE / "uzsl-v5.bin").write_bytes(out.read_bytes())
     gates = json.loads((ROOT / "ai/fewshot_gates.json").read_text())
     for name in ("model", "context"):
         file = PACKAGE / f"uzsl-{name}.json"
@@ -93,7 +107,7 @@ def main():
         for old in ("prototypePolicy", "pairedLabels"):
             contract.pop(old, None)
         contract.update(
-            version="uzsl-v4-fewshot" + ("-context" if name == "context" else ""),
+            version="uzsl-v5-fewshot" + ("-context" if name == "context" else ""),
             source="SHAROIT PLYUS, https://imo-ishora.uz/dictionary. Encoder pretrained on Slovo, "
                    "https://github.com/hukenovs/slovo",
             sampling="One performance of a sign, 24 nearest frames over time",

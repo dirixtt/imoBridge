@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-v4-fewshot-context",
+  "version": "uzsl-v5-fewshot-context",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -76,7 +76,7 @@
       "margin": 0.08
     }
   },
-  "sha256": "d04fc1bf8b596704de3b8278c1e84397d93a7bf5ac5d74d8b8192583cd19900c",
+  "sha256": "cd5834590f590b892c159e572a1e0cb6eb02778e28101cc55a39fb076ede3663",
   "opset": 17,
   "handDigest": "1c454b1f487e6a9f46d1e2cda05454c00189735d250e427d3b472e30c843ede1",
   "poseDigest": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",

@@ -83,7 +83,7 @@ def degrade(x):
     return order_slots(torch.cat([(xy * mask[..., None]).flatten(-2), mask], -1))
 
 
-def augment(x):
+def augment(x, camera=True):
     n, frames = x.shape[:2]
     x = x[torch.arange(n)[:, None], sample_times(n, frames)]
     x = resting_hand(x)
@@ -99,12 +99,13 @@ def augment(x):
     xy = xy + torch.randn_like(xy) * 0.0025 + torch.randn(n, STEPS, 2, 1, 2) * 0.004
     x = torch.cat([(xy * mask).flatten(-2), x[..., 42:]], -1)
     x = order_slots(x * (torch.rand(n, STEPS, 1, 1) > 0.04))
-    live = torch.rand(n) < 0.5
-    x[live] = degrade(x[live])
+    if camera:
+        live = torch.rand(n) < 0.5
+        x[live] = degrade(x[live])
     return x
 
 
-def features(hands):
+def features(hands, angles):
     """Hand shape, path and spacing, free of position, zoom and camera side."""
     mask = hands[..., 42:43]
     xy = hands[..., :42].reshape(-1, STEPS, 2, 21, 2) * hands.new_tensor(ASPECT)
@@ -121,7 +122,10 @@ def features(hands):
     x = torch.cat([torch.cat([shape, path, mask], -1).flatten(2), gap], -1)
     fast = torch.cat([x[:, 1:] - x[:, :-1], x[:, :1] * 0], 1)
     slow = torch.cat([x[:, 3:] - x[:, :-3], x[:, :3] * 0], 1)
-    return torch.cat([x, fast * 2, slow, fingers(xy, bones, palm, mask)], -1).transpose(1, 2)
+    parts = [x, fast * 2, slow]
+    if angles:
+        parts.append(fingers(xy, bones, palm, mask))
+    return torch.cat(parts, -1).transpose(1, 2)
 
 
 def fingers(xy, bones, palm, mask):
@@ -150,13 +154,17 @@ class Block(nn.Module):
 
 
 class SignEncoder(nn.Module):
-    def __init__(self, width=192, size=192):
+    """Two variants are averaged in the app. One also sees finger angles."""
+
+    def __init__(self, angles=True, width=192, size=192):
         super().__init__()
+        self.angles = angles
+        channels = 3 * (2 * 43 + 2) + angles * 2 * (2 * len(JOINTS) + len(PAIRS))
         self.net = nn.Sequential(
-            nn.Conv1d(3 * (2 * 43 + 2) + 2 * (2 * len(JOINTS) + len(PAIRS)), width, 3, padding=1), nn.BatchNorm1d(width), nn.SiLU(),
+            nn.Conv1d(channels, width, 3, padding=1), nn.BatchNorm1d(width), nn.SiLU(),
             Block(width), Block(width), nn.AvgPool1d(2), Block(width), Block(width),
             nn.AvgPool1d(2), Block(width), nn.Flatten(), nn.Dropout(0.3),
             nn.Linear(width * STEPS // 4, size))
 
     def forward(self, hands):
-        return F.normalize(self.net(features(hands)), dim=-1)
+        return F.normalize(self.net(features(hands, self.angles)), dim=-1)

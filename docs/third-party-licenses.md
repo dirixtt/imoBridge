@@ -49,4 +49,4 @@ Google [MediaPipe Pose Landmarker Lite](https://huggingface.co/litert-community/
 
 ## UzSL v4
 
-The sign encoder is a modified derivative of the hand landmarks of [Slovo](https://github.com/hukenovs/slovo) by Kapitanov, Kvanchiani, Nagaev and Petrova, under its [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf). `packages/recognition/uzsl-v4.bin` carries the same license and includes reference vectors computed from the authorized SHAROIT PLYUS clips. See [details](uzsl-fewshot.md#rights).
+The sign encoder is a modified derivative of the hand landmarks of [Slovo](https://github.com/hukenovs/slovo) by Kapitanov, Kvanchiani, Nagaev and Petrova, under its [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf). `packages/recognition/uzsl-v5.bin` carries the same license and includes reference vectors computed from the authorized SHAROIT PLYUS clips. See [details](uzsl-fewshot.md#rights).

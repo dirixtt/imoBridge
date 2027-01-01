@@ -29,7 +29,7 @@ for (const asset of [
     dir + "/" + asset,
   );
 }
-const bytes = await readFile("packages/recognition/uzsl-v4.bin");
+const bytes = await readFile("packages/recognition/uzsl-v5.bin");
 if (createHash("sha256").update(bytes).digest("hex") !== baseline.sha256)
   throw Error("UzSL digest mismatch");
 await writeFile(dir + "/" + baseline.sha256 + ".onnx", bytes);

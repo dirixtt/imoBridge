@@ -155,3 +155,7 @@ The recognized word is shown as a large caption under the video and enters the d
 ## 2027-01-01 · One-screen app with glass panels
 
 The page no longer scrolls. The camera fills the stage, and the message, tabs and recognized word float over it as translucent panels. A computer shows the message beside the picture, and dialogs rise as sheets on a phone. Light and dark themes follow the system. A web manifest and icons allow adding the app to the home screen. Blurring did not lower the analysis rate in one alternating headless check (8.1 with, 7.4 FPS without, within noise). No physical iPhone was tested.
+
+## 2027-01-01 · Average two sign encoders
+
+A second encoder that sees finger angles and was trained with simulated camera faults now works beside the first. With unseen Slovo signs and people, 20-word accuracy rose from 84.8% to 88.6%. Across two UzSL dictionary signers and 47 words it rose from 66.0% to 69.7% under simulated faults. The final app rule changed little. See [all figures and limits](uzsl-fewshot.md#checks). Real camera trials with several signers come next.

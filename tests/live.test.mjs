@@ -219,7 +219,7 @@ test("12–16 second motions require review and an overrun requires release", ()
 });
 
 test("the bundled classifier matches both pinned contracts", async () => {
-  const bytes = await readFile("packages/recognition/uzsl-v4.bin");
+  const bytes = await readFile("packages/recognition/uzsl-v5.bin");
   const digest = createHash("sha256").update(bytes).digest("hex");
   for (const contract of [policy, context])
     assert.equal(contract.sha256, digest);
