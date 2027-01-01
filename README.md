@@ -5,14 +5,14 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 ## [Test UzSL Beta](https://imobridge.vercel.app)
 
 1. Open **35 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
-2. Close the list and press **Kamerani yoqish**. Recognition loads after camera access. Keep your face, shoulders and hands in view. A fresh page starts in UzSL Beta with one sign at a time, landmarks and a mirrored preview. The model sees unmirrored coordinates.
-3. Show **Salomlashish**, **Rahmat** or **Yordam** once, then move your hands out of view or press **Ishorani yakunlash**. The word appears under the video and goes straight into the editable message. An uncertain word is marked. Tap another likely word to replace it or **Olib tashlash** to take it back. If two words are too close, choose one. Speech always requires a separate action. On the hosted demo, **Nusxalash** copies text to the clipboard.
+2. Close the list and press **Kamerani yoqish**. Recognition loads after camera access. Keep your face, shoulders and hands in view. A fresh page starts in UzSL Beta with continuous translation, landmarks and a mirrored preview. The model sees unmirrored coordinates.
+3. Show **Salomlashish**, **Rahmat** or **Yordam**, one after another if you like. Each word appears over the video and goes straight into the editable message. An uncertain word is marked. Tap another likely word to replace it or **Olib tashlash** to take it back. If two words are too close, choose one. Speech always requires a separate action. On the hosted demo, **Nusxalash** copies text to the clipboard.
 
-Open **Sozlamalar** (sliders) to change modes, select personal gestures, adjust the overlay or choose an audio output. Tap the FPS indicator during tracking to view camera diagnostics. Opening a dialog pauses analysis and clears unconfirmed titles. The preview stays live. Closing the dialog keeps the draft. Start the sign again after closing.
+Open **Sozlamalar** (in the ••• menu on a phone) to change modes, select personal gestures, adjust the overlay or choose an audio output. Turn on **Texnik ko‘rsatkichlar** there to see the FPS indicator, camera diagnostics and raw scores. Opening a dialog pauses analysis and clears unconfirmed titles. The preview stays live. Closing the dialog keeps the draft. Start the sign again after closing.
 
 **Uzluksiz tarjima** is on by default. Sign without pausing, and each word enters the message about half a second after its sign ends. The last word can be removed. Turn it off in **Sozlamalar** to sign one word at a time.
 
-By default, show a complete sign once and move your hands out of view for about half a second or choose **Ishorani yakunlash**. Stable matches can enter the draft directly. Check the text before using it.
+With continuous translation off, show a complete sign once and move your hands out of view for about half a second or choose **Ishorani yakunlash**. Stable matches can enter the draft directly. Check the text before using it.
 
 Keep both palms inside the frame where possible. The [hand tracker](docs/camera-performance.md) can recheck a fast entry at the edge in both UzSL modes. Brief losses of tracking can still interrupt a sign.
 
