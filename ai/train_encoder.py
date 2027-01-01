@@ -14,6 +14,7 @@ from pilot_sources import ROOT
 from sign_encoder import SignEncoder, augment, STEPS
 
 SEED = 2317
+MARGIN = 0.15  # Keep each sign this much closer to its own class than to others.
 OUT = ROOT / "private/encoder"
 
 
@@ -72,8 +73,9 @@ def main():
         order, total = torch.from_numpy(rng.permutation(rows)), 0
         for k in range(steps):
             i = order[k * size:(k + 1) * size]
-            loss = F.cross_entropy(22 * net(augment(x[i])) @ F.normalize(head, dim=-1).T, y[i],
-                                   label_smoothing=0.1)
+            cosine = net(augment(x[i])) @ F.normalize(head, dim=-1).T
+            cosine = cosine - MARGIN * F.one_hot(y[i], len(names))
+            loss = F.cross_entropy(22 * cosine, y[i], label_smoothing=0.1)
             if not torch.isfinite(loss):
                 raise ValueError("Training diverged")
             opt.zero_grad()

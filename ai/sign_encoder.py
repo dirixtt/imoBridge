@@ -5,6 +5,10 @@ import torch.nn.functional as F
 
 STEPS = 24
 ASPECT = (16 / 9, 1.0)
+FINGERS = [(0, *range(1 + 4 * k, 5 + 4 * k)) for k in range(5)]
+JOINTS = [(f[i], f[i + 1], f[i + 2]) for f in FINGERS for i in range(3)]
+TIPS = [4, 8, 12, 16, 20]
+PAIRS = [(a, b) for i, a in enumerate(TIPS) for b in TIPS[i + 1:]] + [(t, 0) for t in TIPS] + [(4, 5), (4, 9), (4, 17)]
 
 
 def order_slots(x):
@@ -59,6 +63,26 @@ def sample_times(n, frames):
     return ((lo + (hi - lo) * t).clamp(0, 1) * (frames - 1)).round().long()
 
 
+def degrade(x):
+    """What a phone or laptop tracker adds: held frames, jitter and lost hands."""
+    n = len(x)
+    at = torch.arange(STEPS, dtype=torch.float)[None]
+    hold, offset = 1 + torch.rand(n, 1) * 1.8, torch.rand(n, 1)
+    seen = ((torch.floor(at / hold + offset) - offset) * hold).round().clamp(0, STEPS - 1).long()
+    x = x[torch.arange(n)[:, None], seen]
+    xy, mask = x[..., :42].unflatten(-1, (21, 2)), x[..., 42:]
+    angle, zoom = (torch.rand(n) - 0.5) * 0.5, 0.85 + 0.3 * torch.rand(n, 2)
+    turn = torch.stack([torch.stack([angle.cos(), -angle.sin()], -1),
+                        torch.stack([angle.sin(), angle.cos()], -1)], -2) * zoom[:, :, None]
+    aspect = xy.new_tensor(ASPECT)
+    xy = ((xy - 0.5) * aspect) @ turn[:, None, None].transpose(-1, -2) / aspect + 0.5
+    xy = xy + torch.randn_like(xy) * 0.004 + torch.randn(n, STEPS, 2, 1, 2) * 0.006
+    start, length = (torch.rand(n, 1) * STEPS).floor(), (torch.rand(n, 1) * 5).floor()
+    lost = (at >= start) & (at < start + length)
+    mask = mask * (~lost)[:, :, None, None] * (torch.rand(n, STEPS, 2, 1) > 0.05)
+    return order_slots(torch.cat([(xy * mask[..., None]).flatten(-2), mask], -1))
+
+
 def augment(x):
     n, frames = x.shape[:2]
     x = x[torch.arange(n)[:, None], sample_times(n, frames)]
@@ -74,7 +98,10 @@ def augment(x):
     xy = ((xy - 0.5) * aspect) @ turn[:, None, None] / aspect + 0.5
     xy = xy + torch.randn_like(xy) * 0.0025 + torch.randn(n, STEPS, 2, 1, 2) * 0.004
     x = torch.cat([(xy * mask).flatten(-2), x[..., 42:]], -1)
-    return order_slots(x * (torch.rand(n, STEPS, 1, 1) > 0.04))
+    x = order_slots(x * (torch.rand(n, STEPS, 1, 1) > 0.04))
+    live = torch.rand(n) < 0.5
+    x[live] = degrade(x[live])
+    return x
 
 
 def features(hands):
@@ -94,7 +121,20 @@ def features(hands):
     x = torch.cat([torch.cat([shape, path, mask], -1).flatten(2), gap], -1)
     fast = torch.cat([x[:, 1:] - x[:, :-1], x[:, :1] * 0], 1)
     slow = torch.cat([x[:, 3:] - x[:, :-3], x[:, :3] * 0], 1)
-    return torch.cat([x, fast * 2, slow], -1).transpose(1, 2)
+    return torch.cat([x, fast * 2, slow, fingers(xy, bones, palm, mask)], -1).transpose(1, 2)
+
+
+def fingers(xy, bones, palm, mask):
+    """Bend of each joint and fingertip distances. Neither depends on how the
+    hand is turned in the picture, unlike the coordinates."""
+    a, b, c = (list(i) for i in zip(*JOINTS))
+    u, v = xy[:, :, :, b] - xy[:, :, :, a], xy[:, :, :, c] - xy[:, :, :, b]
+    size = ((u ** 2).sum(-1).clamp(min=1e-12) * (v ** 2).sum(-1).clamp(min=1e-12)).sqrt().clamp(min=1e-5)
+    cosine = (u * v).sum(-1) / size
+    sine = (u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]) / size
+    i, j = (list(k) for k in zip(*PAIRS))
+    apart = ((xy[:, :, :, i] - xy[:, :, :, j]) ** 2).sum(-1).clamp(min=1e-12).sqrt()
+    return (torch.cat([cosine, sine, (apart / palm.clamp(min=0.02)).clamp(max=4)], -1) * mask).flatten(2)
 
 
 class Block(nn.Module):
@@ -113,7 +153,7 @@ class SignEncoder(nn.Module):
     def __init__(self, width=192, size=192):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Conv1d(3 * (2 * 43 + 2), width, 3, padding=1), nn.BatchNorm1d(width), nn.SiLU(),
+            nn.Conv1d(3 * (2 * 43 + 2) + 2 * (2 * len(JOINTS) + len(PAIRS)), width, 3, padding=1), nn.BatchNorm1d(width), nn.SiLU(),
             Block(width), Block(width), nn.AvgPool1d(2), Block(width), Block(width),
             nn.AvgPool1d(2), Block(width), nn.Flatten(), nn.Dropout(0.3),
             nn.Linear(width * STEPS // 4, size))
