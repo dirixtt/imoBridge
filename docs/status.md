@@ -131,3 +131,7 @@ In [controlled 480p tests](camera-performance.md) Chrome CPU during quiet period
 ## 2026-12-31 · Recover from a 1 FPS camera track
 
 Compared with ded6ae8, a camera delivering a confirmed low rate can request a faster rate once at its existing dimensions. A cold tracker, slow analysis, pause or stopped feed alone does not trigger recovery. On a synthetic 480p camera starting at 1 FPS, the default mode averaged 1.05 → 7.85 completed hand checks/s and 29.5% → 145% of a logical CPU. In hands-only mode, live classifier calls rose from 0 to 60 over two ten-second windows. Across both modes, gaps over 550 ms fell from 39 to 0. See [procedures, controls and limits](camera-performance.md). The normal-rate controls do not establish a throughput improvement. No new model or signer data. Check real camera settings, exposure and CPU during a call next.
+
+## 2027-01-01 · Recover fresh frames when preview notifications slow down
+
+Compared with 2eac6f8, the default mode averaged 0.95 → 9.7 analyses/s on a generated 480p stream delivering nearly 24 FPS with one preview notification per second. Chromium CPU rose from 53.5% to 136% of one logical core. Across both UzSL modes, gaps over 550 ms fell from 35 to zero. With a separate 2 FPS source lacking preview callbacks, skipping repeated frames cut CPU from 114.5% to 37%. See [the measurements and controls](camera-performance.md). No changes to models, vocabulary or data collection. Measure hand computation and end-of-sign latency on low-power hardware next.

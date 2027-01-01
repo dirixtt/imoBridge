@@ -7,6 +7,8 @@ import boundary from "../packages/recognition/uzsl-starts.json" with { type: "js
 import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
 import { slowCameraFile } from "./rate-fixture.mjs";
+import { previewFixture } from "./preview-fixture.mjs";
+const callbackMode = process.env.PREVIEW_FIXTURE;
 const lowRate = process.env.LOW_RATE === "1";
 const contextual = process.env.CONTEXT === "1";
 const dictionary = process.env.DICTIONARY === "1";
@@ -21,6 +23,8 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname))
   throw Error("Local benchmark only");
 if (lowRate && usePalm)
   throw Error("LOW_RATE provides its own synthetic camera");
+if (callbackMode && (!["slow", "missing"].includes(callbackMode) || !pair))
+  throw Error("PREVIEW_FIXTURE=slow or missing requires PALM_FIXTURE=2");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
   args: [
@@ -90,7 +94,8 @@ try {
           let sent = 0,
             captured = 0,
             direct = false,
-            width = 0;
+            width = 0,
+            sourceTime;
           const send = this.postMessage.bind(this);
           this.postMessage = (data, ...rest) => {
             if (data.frame) {
@@ -99,6 +104,7 @@ try {
               direct =
                 typeof VideoFrame === "function" &&
                 data.frame instanceof VideoFrame;
+              sourceTime = data.frame.timestamp;
               width = data.frame.displayWidth ?? data.frame.width;
             }
             send(data, ...rest);
@@ -114,6 +120,7 @@ try {
             if (data.type === "result")
               window.times.push({
                 direct,
+                sourceTime,
                 captured,
                 compute: data.computeMs,
                 body: data.bodyMs,
@@ -153,10 +160,11 @@ try {
       };
     });
   }
+  if (callbackMode) await page.evaluate(previewFixture, callbackMode);
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
     await page.evaluate(
-      ({ pair, moving, idle }) => {
+      ({ pair, moving, idle, sparse }) => {
         navigator.mediaDevices.getUserMedia = async () => {
           const canvas = document.createElement("canvas");
           window.palm(canvas, 0.9);
@@ -174,7 +182,7 @@ try {
               context.scale(-1, 1);
             }
           }
-          const stream = canvas.captureStream(24);
+          const stream = canvas.captureStream(sparse ? 0 : 24);
           const ctx = canvas.getContext("2d");
           ctx.resetTransform();
           const original = document.createElement("canvas");
@@ -190,22 +198,26 @@ try {
             };
           }
           window.generated = 0;
-          setInterval(() => {
-            if (moving) {
-              ctx.fillStyle = "#475462";
-              ctx.fillRect(0, 0, 640, 480);
-              ctx.drawImage(
-                original,
-                0,
-                Math.round(36 * Math.sin((window.generated * Math.PI) / 12)),
-              );
-            } else ctx.fillRect(0, 0, 1, 1);
-            window.generated++;
-          }, 42);
+          setInterval(
+            () => {
+              if (moving) {
+                ctx.fillStyle = "#475462";
+                ctx.fillRect(0, 0, 640, 480);
+                ctx.drawImage(
+                  original,
+                  0,
+                  Math.round(36 * Math.sin((window.generated * Math.PI) / 12)),
+                );
+              } else ctx.fillRect(0, 0, 1, 1);
+              if (sparse) stream.getVideoTracks()[0].requestFrame();
+              window.generated++;
+            },
+            sparse ? 500 : 42,
+          );
           return stream;
         };
       },
-      { pair, moving, idle },
+      { pair, moving, idle, sparse: callbackMode === "missing" },
     );
   }
   await recognition(page, { context: contextual, rolling });
@@ -220,12 +232,12 @@ try {
     { timeout: 90000 },
   );
   const warmup = await page.evaluate(() => window.times[0].worker);
-  if (lowRate) {
+  if (lowRate || callbackMode) {
     // Allow the same settling time for both builds, independent of throughput.
     await page.waitForFunction(
       () => performance.now() - window.epoch - window.boot.vision >= 10000,
     );
-    if (await page.evaluate(() => window.boot.initialRate !== 1))
+    if (lowRate && (await page.evaluate(() => window.boot.initialRate !== 1)))
       throw Error("Expected a 1 FPS test camera");
   }
   if (idle) await page.waitForTimeout(1800);
@@ -249,7 +261,7 @@ try {
         preview++;
         v.requestVideoFrameCallback(frame);
       }
-      v.requestVideoFrameCallback(frame);
+      v.requestVideoFrameCallback?.(frame);
       window.times = [];
       window.jobs = [];
       window.skipped = 0;
@@ -430,7 +442,14 @@ try {
       trackSetting: stats.requested,
       generatedFps: rate(stats.source),
       receivedFps: rate(stats.received),
-      previewFps: rate(stats.preview),
+      previewFps: callbackMode === "missing" ? null : rate(stats.preview),
+      callbackMode,
+      repeatedFrames: rows.filter(
+        (r, i) =>
+          i &&
+          Number.isFinite(r.sourceTime) &&
+          r.sourceTime === rows[i - 1].sourceTime,
+      ).length,
       analysisFps: rate(rows.length),
       // Averages hide stalls that can interrupt a single dictionary sign.
       endPhase: stats.phase,

@@ -90,6 +90,7 @@
   "tooLong": "Message would exceed 500 characters. Shorten the text.",
   "dictationHelp": "Dictation runs on this device. Choose a speech language and press Dictate. Press Finish, review the text and insert it. Each session lasts up to 60 seconds. Get consent before transcribing anyone else.",
   "slowInput": "Low input rate. Try brighter lighting and turn off video in other apps.",
+  "independentRate": "Preview is slow. Analysis reads new frames directly.",
   "slowPreview": "Preview is slow. Keep this window visible.",
   "waitingFirst": "Processing the first frame. Wait for tracking to start.",
   "startupRate": "This reading includes tracker startup. Check the next reading in 2 seconds.",

@@ -355,23 +355,29 @@ export function CameraPanel({
               {t.firstFrame} <b>{timing.firstMs}</b> ms
             </span>
           )}
-          {metrics.fps !== null && metrics.fps < 8 && (
-            <span className="w-full text-center">
-              {metrics.rates.received !== null && metrics.rates.received < 8
-                ? t.slowInput
-                : metrics.rates.preview !== null && metrics.rates.preview < 8
-                  ? t.slowPreview
-                  : metrics.rates.startup === "waiting"
-                    ? t.waitingFirst
-                    : metrics.rates.startup === "first"
-                      ? t.startupRate
-                      : idle && metrics.fps >= 3
-                        ? t.idleRate
-                        : contextual && timing?.context
-                          ? t.slowContext
-                          : t.slowAnalysis}
-            </span>
-          )}
+          {metrics.fps !== null &&
+            (metrics.fps < 8 ||
+              (metrics.rates.independent &&
+                metrics.rates.preview !== null &&
+                metrics.rates.preview < 8)) && (
+              <span className="w-full text-center">
+                {metrics.rates.received !== null && metrics.rates.received < 8
+                  ? t.slowInput
+                  : metrics.rates.preview !== null && metrics.rates.preview < 8
+                    ? metrics.rates.independent
+                      ? t.independentRate
+                      : t.slowPreview
+                    : metrics.rates.startup === "waiting"
+                      ? t.waitingFirst
+                      : metrics.rates.startup === "first"
+                        ? t.startupRate
+                        : idle && metrics.fps >= 3
+                          ? t.idleRate
+                          : contextual && timing?.context
+                            ? t.slowContext
+                            : t.slowAnalysis}
+              </span>
+            )}
         </div>
       )}
       {uzsl && (

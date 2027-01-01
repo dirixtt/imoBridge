@@ -44,6 +44,7 @@ export type Tracking = {
     preview: number | null;
     analysisMs: number | null;
     classifierMs?: number;
+    independent?: boolean;
     saving?: boolean;
     startup?: "waiting" | "first";
     timing?: {
@@ -109,6 +110,31 @@ export function trackVideo(
     epoch = 0;
   const videoFrames = typeof video.requestVideoFrameCallback === "function";
   const recovery = cameraRateRecovery(video);
+  let poll: ReturnType<typeof setInterval> | undefined;
+  let lastFrameTime: number | undefined;
+  let lastDelivered = -1;
+  let polled = false;
+  let independent = false;
+  // A browser may deliver fresh camera frames much faster than it reports
+  // preview callbacks. Only probe on that discrepancy and only when we can
+  // verify the actual image timestamp. No polling on a healthy preview.
+  function syncPolling(input: number | null, display: number | null) {
+    if (
+      ready &&
+      direct &&
+      input !== null &&
+      input >= 8 &&
+      display !== null &&
+      display < 8 &&
+      display * 2 < input &&
+      Math.max(video.videoWidth, video.videoHeight) <= 640
+    ) {
+      poll ??= setInterval(() => void pump(), 70);
+    } else if (poll !== undefined) {
+      clearInterval(poll);
+      poll = undefined;
+    }
+  }
   let wake: ReturnType<typeof setTimeout> | undefined;
   let interval: ReturnType<typeof setInterval> | undefined;
   let started = 0,
@@ -152,6 +178,7 @@ export function trackVideo(
           received: frames >= received ? rate(frames - received) : null,
           preview: videoFrames ? rate(preview) : null,
           analysisMs: completed ? Math.round(elapsed / completed) : null,
+          ...(independent ? { independent: true } : {}),
           ...(classifierRuns
             ? {
                 classifierMs:
@@ -189,6 +216,7 @@ export function trackVideo(
         },
       };
       const rates = current.rates;
+      if (rates) syncPolling(rates.received, rates.preview);
       if (ready && rates && !rates.startup)
         recovery.sample(rates.received, rates.preview, rates.analysisMs);
       else recovery.reset();
@@ -199,6 +227,7 @@ export function trackVideo(
     preview = completed = skipped = elapsed = 0;
     prepareTotal = computeTotal = timed = bodyTotal = handsTotal = bodyRuns = 0;
     classifierTotal = classifierRuns = 0;
+    independent = false;
     firstMs = undefined;
   }
   function startMeter() {
@@ -213,6 +242,7 @@ export function trackVideo(
     schedule();
   }
   function stopListening() {
+    syncPolling(null, null);
     if (videoFrames) video.cancelVideoFrameCallback(animation);
     else cancelAnimationFrame(animation);
     clearInterval(interval);
@@ -228,7 +258,17 @@ export function trackVideo(
   function onFrame() {
     if (disposed || !running) return;
     schedule();
-    if (!videoFrames && video.currentTime === lastVideoTime) return;
+    // A live video's playback clock can advance while the image is frozen.
+    if (!videoFrames) {
+      const delivered = video.getVideoPlaybackQuality?.().totalVideoFrames;
+      if (
+        delivered > 0
+          ? delivered === lastDelivered
+          : video.currentTime === lastVideoTime
+      )
+        return;
+      lastDelivered = delivered;
+    }
     lastVideoTime = video.currentTime;
     preview++;
     latest++;
@@ -268,14 +308,22 @@ export function trackVideo(
   // Retain just a frame counter while busy. Copy the newest video frame
   // as soon as the worker is free, without another display refresh.
   async function pump() {
+    const probe = latest === consumed;
     if (
       disposed ||
       !running ||
       !ready ||
       busy ||
-      latest === consumed ||
+      (probe && poll === undefined) ||
       wake !== undefined ||
       video.readyState < 2
+    )
+      return;
+    if (
+      probe &&
+      (!direct ||
+        Math.max(video.videoWidth, video.videoHeight) > 640 ||
+        video.getVideoPlaybackQuality().totalVideoFrames === lastDelivered)
     )
       return;
     const now = performance.now();
@@ -290,20 +338,12 @@ export function trackVideo(
       return;
     }
     consumed = latest;
-    busy = true;
-    lastCapture = now;
     const id = epoch;
     try {
       const ratio = Math.min(
         1,
         640 / Math.max(video.videoWidth, video.videoHeight),
       );
-      if (pageCamera) {
-        const result = pageCamera.analyze(video, ratio, now, id);
-        captureMs = Math.max(0, performance.now() - now - result.computeMs);
-        receive(result);
-        return;
-      }
       // WebCodecs can transfer the current video image without building an
       // intermediate bitmap on the UI thread. Keep the original resize path.
       if (direct && ratio === 1) {
@@ -315,14 +355,46 @@ export function trackVideo(
             !("rotation" in frame && frame.rotation) &&
             !("flip" in frame && frame.flip)
           ) {
+            // A delayed callback can describe the very image we just sent.
+            // Close duplicates before changing the capture clock or FPS.
+            const timestamp = frame.timestamp;
+            if (
+              (probe &&
+                (!Number.isFinite(timestamp) ||
+                  timestamp <= (lastFrameTime ?? 0))) ||
+              ((polled || !videoFrames) &&
+                timestamp === lastFrameTime &&
+                timestamp > 0)
+            ) {
+              frame.close();
+              return;
+            }
+            if (poll !== undefined)
+              lastDelivered = video.getVideoPlaybackQuality().totalVideoFrames;
+            lastFrameTime = timestamp;
+            polled = probe;
+            busy = true;
+            lastCapture = now;
             send(frame, now, id);
             return;
           }
           frame.close();
         } catch {
           // Constructor or structured transfer unavailable on this device.
+          busy = false;
         }
         direct = false;
+        syncPolling(null, null);
+        if (probe) return;
+      }
+      busy = true;
+      lastCapture = now;
+      polled = false;
+      if (pageCamera) {
+        const result = pageCamera.analyze(video, ratio, now, id);
+        captureMs = Math.max(0, performance.now() - now - result.computeMs);
+        receive(result);
+        return;
       }
       const frame = await createImageBitmap(
         video,
@@ -393,6 +465,7 @@ export function trackVideo(
     busy = false;
     if (data.type === "bitmapRequired") {
       direct = false;
+      syncPolling(null, null);
       void pump();
       return;
     }
@@ -409,9 +482,15 @@ export function trackVideo(
     firstResult = false;
     const captured = lastCapture;
     const latency = performance.now() - captured;
-    const staleStart = cold && latency > startupGap && latest !== consumed;
+    const staleStart =
+      cold &&
+      latency > startupGap &&
+      (latest !== consumed ||
+        (poll !== undefined &&
+          video.getVideoPlaybackQuality().totalVideoFrames > lastDelivered));
     idleSince = data.hands.length ? Infinity : Math.min(captured, idleSince);
     completed++;
+    if (polled) independent = true;
     if (typeof data.computeMs === "number" && Number.isFinite(data.computeMs)) {
       prepareTotal += captureMs;
       computeTotal += data.computeMs;

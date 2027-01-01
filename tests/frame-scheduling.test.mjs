@@ -431,3 +431,188 @@ test("idle probes cannot count as analyses, supply neutral or survive pause", as
   reply("result", [], 2);
   assert.equal(observed.length, 18);
 });
+
+test("synthetic slow callbacks use unique timestamps and never queue, replay, or poll through a pause", (t) => {
+  let now = 100,
+    frames = 0,
+    timestamp = 0,
+    callback,
+    latest;
+  const sent = [],
+    closed = [],
+    seen = [];
+  const video = {
+    videoWidth: 640,
+    videoHeight: 480,
+    readyState: 4,
+    getVideoPlaybackQuality: () => ({ totalVideoFrames: frames }),
+    requestVideoFrameCallback(fn) {
+      callback = fn;
+      return 1;
+    },
+    cancelVideoFrameCallback() {
+      callback = null;
+    },
+  };
+  const worker = {
+    postMessage({ frame }) {
+      sent.push(frame.timestamp);
+    },
+    terminate() {},
+  };
+  t.mock.method(performance, "now", () => now);
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  globalThis.Worker = function () {
+    return worker;
+  };
+  globalThis.VideoFrame = class {
+    displayWidth = 640;
+    displayHeight = 480;
+    timestamp = timestamp;
+    close() {
+      closed.push(this.timestamp);
+    }
+  };
+  const tracker = trackVideo(
+    video,
+    (state) => {
+      latest = state;
+    },
+    (time) => seen.push(time),
+    "context",
+  );
+  t.after(() => {
+    tracker.dispose();
+    delete globalThis.Worker;
+    delete globalThis.VideoFrame;
+  });
+  const advance = (ms) => {
+    now += ms;
+    t.mock.timers.tick(ms);
+  };
+  const reply = (epoch = 0) =>
+    worker.onmessage({ data: { type: "result", epoch, hands: [], poses: [] } });
+  worker.onmessage({
+    data: { type: "ready", videoFrame: true, gestures: false },
+  });
+  frames = 1;
+  timestamp = 100;
+  callback();
+  reply();
+  frames = 48;
+  timestamp = 200;
+  advance(2000);
+  assert.equal(latest.fps, 0.5);
+  assert.equal(latest.rates.preview, 0.5);
+  assert.equal(latest.rates.independent, undefined);
+  advance(100);
+  assert.deepEqual(sent, [100, 200]);
+  // A slow worker sees only the newest timestamp at completion.
+  frames += 8;
+  timestamp = 300;
+  advance(150);
+  frames += 8;
+  timestamp = 400;
+  advance(150);
+  assert.deepEqual(sent, [100, 200]);
+  reply();
+  reply();
+  advance(100);
+  callback(); // The preview catches up to the already processed frame.
+  frames++;
+  advance(100); // The delivery counter can also include drops.
+  assert.deepEqual(sent, [100, 200, 400]);
+  assert.ok(closed.includes(400));
+  assert.equal(seen.length, 3);
+  frames += 24;
+  advance(1400);
+  assert.equal(latest.rates.independent, true);
+  assert.equal(latest.fps, 1);
+  assert.equal(latest.rates.preview, 0.5);
+  timestamp = 500;
+  frames++;
+  advance(100);
+  assert.equal(sent.at(-1), 500);
+  tracker.enable(false);
+  assert.equal(callback, null);
+  timestamp = 600;
+  frames += 48;
+  advance(2300);
+  reply(); // Old capture must not enter the next session.
+  assert.equal(seen.length, 3);
+  tracker.enable(true);
+  advance(200);
+  assert.equal(sent.at(-1), 500);
+  callback();
+  reply(2);
+  assert.equal(sent.at(-1), 600);
+  tracker.dispose();
+  frames += 30;
+  timestamp = 700;
+  advance(2500);
+  assert.equal(sent.at(-1), 600);
+});
+
+test("without video callbacks the playback clock alone cannot confirm the same still hand", async (t) => {
+  let now = 10,
+    delivered = 1,
+    tick,
+    state;
+  const sent = [];
+  const video = {
+    currentTime: 0,
+    videoWidth: 640,
+    videoHeight: 480,
+    readyState: 4,
+    getVideoPlaybackQuality: () => ({ totalVideoFrames: delivered }),
+  };
+  const worker = {
+    postMessage({ frame }) {
+      sent.push(frame.number);
+    },
+    terminate() {},
+  };
+  t.mock.method(performance, "now", () => now);
+  t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
+  globalThis.requestAnimationFrame = (fn) => {
+    tick = fn;
+    return 1;
+  };
+  globalThis.cancelAnimationFrame = () => {
+    tick = null;
+  };
+  globalThis.Worker = function () {
+    return worker;
+  };
+  globalThis.createImageBitmap = async () => ({ number: delivered });
+  const tracker = trackVideo(video, (s) => {
+    state = s;
+  });
+  t.after(() => {
+    tracker.dispose();
+    delete globalThis.Worker;
+    delete globalThis.createImageBitmap;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  worker.onmessage({ data: { type: "ready", gestures: true } });
+  for (let i = 0; i < 40; i++) {
+    now += 100;
+    video.currentTime += 0.1;
+    t.mock.timers.tick(100);
+    if (i === 8) delivered++;
+    const count = sent.length;
+    tick();
+    await Promise.resolve();
+    if (sent.length !== count)
+      worker.onmessage({
+        data: { type: "result", epoch: 0, hands: [], poses: [] },
+      });
+  }
+  assert.deepEqual(sent, [1, 2]);
+  assert.equal(state.rates.preview, null);
+  assert.equal(state.rates.received, 0);
+  assert.equal(state.fps, 0);
+  tracker.dispose();
+  assert.equal(tick, null);
+});

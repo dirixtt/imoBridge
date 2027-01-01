@@ -15,6 +15,34 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2027-01-01 • Fresh frames during slow preview notifications
+
+On some browsers a video clock can advance for several animation ticks while the underlying frame timestamp stays fixed. Conversely, a healthy camera stream can produce many new frames between two preview notifications. These two cases need different decisions.
+
+- When notifications are unavailable, check the delivery count before scheduling work. With no usable counter, fall back to playback time. Direct capture also checks the frame timestamp.
+- In UzSL modes with direct WebCodecs capture, if the longer side is at most 640 pixels, input reaches 8 FPS and preview is below both 8 FPS and half the input rate, start checking for a newer frame. Check when the worker finishes and on a 70 ms timer. Send only a fresh image and discard a delayed notification for the same frame. Keep one analysis in flight and the existing 15 FPS cap. The timer stops on pause, stop, loss of direct capture or a recovered measurement window.
+- The FPS detail panel flags this mode only after a supplemental frame finishes. Preview still counts notifications. A page that is hidden or fully suspended cannot use the timer to keep translating.
+
+Compared the static builds of `2eac6f8` and this update using the same benchmark in fresh Chromium 156 processes on two logical CPUs. Use the local setup above and run the following with the working tree's benchmark for each build.
+
+```sh
+PREVIEW_FIXTURE=slow PALM_FIXTURE=2 MOVE_PALM=1 ROLLING=1 CONTEXT=1 BENCH_MS=10000 npm run bench:vision
+```
+
+Repeat with `CONTEXT=0` for hands only. For both controls unset `PREVIEW_FIXTURE`. The slow setting limits notifications to roughly one per second while the 640×480 canvas keeps delivering moving palms at about 24 FPS. With `PREVIEW_FIXTURE=missing` in hands-only mode the browser receives one requested frame every 500 ms and the notification API is disabled. Each case has two ten-second measurement windows per version, reversing order on the second pass. Allow ten seconds for the injected conditions to settle before measurement. Rates and CPU are means. Gaps over 550 ms and consecutive repeated capture timestamps are totals. CPU covers the whole browser with 100% per logical core.
+
+| Notifications and mode | Input FPS | Preview FPS | Checks/s | CPU % | Long gaps | Repeats |
+|---|---:|---:|---:|---:|---:|---:|
+| Slow, default | 23.7 → 23.8 | 0.9 | 0.95 → 9.7 | 53.5 → 136 | 17 → 0 | 0 |
+| Slow, hands | 23.6 → 23.7 | 0.9 | 1 → 9.75 | 45 → 128.5 | 18 → 0 | 0 |
+| Unavailable, hands | 2 | — | 9.55 → 2 | 114.5 → 37 | 0 | 149 → 0 |
+| Normal, default | 23.65 → 23.85 | 23.65 → 23.75 | 7.85 → 9.6 | 145.5 → 143 | 0 | 0 |
+| Normal, hands | 23.8 | 23.8 → 23.75 | 8.85 → 9.15 | 131 → 130 | 0 | 0 |
+
+Arrows show baseline → update. A single number means both versions measured the same value. The slow preview cases now spend more CPU processing real additional frames. Both generated hands were detected together on 389/389 updated checks under slow notifications. In hands-only mode, live classifier requests rose from zero to 59. The average of the two runs' median and p95 round trips was 5.15 and 11.6 ms respectively. The matching hand computation times were 98.4 and 128 ms. Offloading classification alone would leave that tracking cost in the browser. In the sparse case, 149 of 191 old results repeated the previous timestamp. All 40 updated checks were distinct within each run.
+
+The control rates varied between processes. Supplemental polling is inactive there, so the control differences do not establish a general speedup. A generated pair of palms supplies no real face or torso for the default contextual classifier. That mode made no live classification requests. These checks measure scheduling, hand tracking and worker costs. They cannot establish word accuracy, end-of-sign latency, continuous translation quality, camera hardware behavior or performance in a call. Confirm on a low-power phone and computer with a consenting signer.
+
 ## 2026-12-31 • Recovery from a low negotiated camera rate
 
 A steady 1 FPS can originate in capture, preview or processing. A cold hand computation can also take over a second. Only the first case can benefit from changing the camera rate. The app still requests an ideal 24 FPS initially.

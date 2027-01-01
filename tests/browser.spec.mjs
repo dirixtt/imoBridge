@@ -1,3 +1,4 @@
+import { previewFixture } from "./preview-fixture.mjs";
 import { recognition, openSettings, closeSettings } from "./preferences.mjs";
 import { test, expect } from "@playwright/test";
 import { testTone } from "../packages/audio/playback.ts";
@@ -266,4 +267,71 @@ test("a synthetic 1 FPS camera recovers on the same video track at 480p", async 
   expect(await page.evaluate(() => window.cameraTrack.readyState)).toBe(
     "ended",
   );
+});
+
+test("slow synthetic preview callbacks recover fresh analysis without changing the camera or the preview counter", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.evaluate(previewFixture, "slow");
+  await page.evaluate(() => {
+    // Do not change the camera cadence. Only the notifications are throttled.
+    window.probes = { attempts: 0, frames: 0, duplicates: 0 };
+    const get = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    navigator.mediaDevices.getUserMedia = async (options) => {
+      const stream = await get(options);
+      const track = stream.getVideoTracks()[0];
+      const apply = track.applyConstraints.bind(track);
+      track.applyConstraints = (options) => {
+        window.probes.attempts++;
+        return apply(options);
+      };
+      return stream;
+    };
+    window.Worker = class extends Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (options?.name !== "context") return;
+        const send = this.postMessage.bind(this);
+        let last;
+        this.postMessage = (data, transfer) => {
+          if (data.frame) {
+            const time = data.frame.timestamp;
+            if (time === last) window.probes.duplicates++;
+            last = time;
+            window.probes.frames++;
+          }
+          send(data, transfer);
+        };
+      }
+    };
+  });
+  await page.locator(".intro button").click();
+  await page.locator(".fps").click({ timeout: 60000 });
+  const rates = page.locator(".camera-rates");
+  await expect(rates).toContainText("Tahlil yangi kadrlarni bevosita oladi.", {
+    timeout: 30000,
+  });
+  await expect(rates).toContainText(/Ko‘rish (?:0|0\.5|1|1\.5) FPS/);
+  await expect(rates).toContainText(/Tahlil (?:[3-9]|1[0-5]) FPS/);
+  expect(await rates.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.locator(".live-controls .primary").click();
+  const paused = await page.evaluate(() => window.probes.frames);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.probes.frames)).toBe(paused);
+  await page.evaluate(() => {
+    window.previewDelay = 0;
+  });
+  await page.locator(".live-controls .primary").click();
+  await expect(rates).toContainText(/Ko‘rish (?:1[0-9]|2[0-9]) FPS/);
+  await expect(rates).not.toContainText("Tahlil yangi kadrlarni");
+  expect(await page.evaluate(() => window.probes)).toMatchObject({
+    attempts: 0,
+    duplicates: 0,
+  });
+  await page.locator(".live-controls .secondary").click();
 });

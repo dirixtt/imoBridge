@@ -90,6 +90,7 @@
   "tooLong": "Xabar 500 belgidan oshadi. Matnni qisqartiring.",
   "dictationHelp": "Nutq shu qurilmada matnga aylanadi. Tilni tanlang va «Ovozli kiritish»ni bosing. «Yakunlash»ni bosib, matnni tekshiring va xabarga qo‘shing. Bir urinish 60 soniyagacha davom etadi. Boshqalarning ovozini faqat rozilik bilan ishlating.",
   "slowInput": "Video sekin kelmoqda. Yorug‘likni oshiring va boshqa ilovalarda kamerani o‘chiring.",
+  "independentRate": "Ko‘rish sekin. Tahlil yangi kadrlarni bevosita oladi.",
   "slowPreview": "Video sekin ko‘rinmoqda. Bu oynani ochiq va ko‘rinadigan holda saqlang.",
   "waitingFirst": "Birinchi kadr tahlil qilinmoqda. Kuzatuv boshlanishini kuting.",
   "startupRate": "Bu o‘lchovga kuzatuvchini ishga tushirish vaqti ham kiradi. 2 soniyadan keyingi natijani tekshiring.",
