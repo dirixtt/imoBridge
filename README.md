@@ -5,20 +5,20 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 ## [Test UzSL Beta](https://imobridge.vercel.app)
 
 1. Open **20 ishora** under the camera to see the vocabulary. Each entry links to its SHAROIT PLYUS demonstration.
-2. Close the list and press **Kamerani yoqish**. Recognition loads after camera access. Keep your face, shoulders and hands in view. A fresh page starts in UzSL Beta with sequence review, body references, landmarks and a mirrored preview enabled. The model sees unmirrored coordinates.
-3. Try **Salomlashish → Rahmat → Yordam**. Review the proposed words, tap any incorrect title to discard it, then choose **Matnga qo‘shish**. Compare the latest 12 accepted titles with the editable message. Use undo to restore an edit. Speech always requires a separate action. On the hosted demo, **Nusxalash** copies text to the clipboard.
+2. Close the list and press **Kamerani yoqish**. Recognition loads after camera access. Keep your face, shoulders and hands in view. A fresh page starts in UzSL Beta with one sign at a time, landmarks and a mirrored preview. The model sees unmirrored coordinates.
+3. Show **Salomlashish**, **Rahmat** or **Yordam** once, then move your hands out of view or press **Ishorani yakunlash**. A clear match enters the editable message. Otherwise pick the right word from the offered buttons. Use undo to restore an edit. Speech always requires a separate action. On the hosted demo, **Nusxalash** copies text to the clipboard.
 
 Open **Sozlamalar** (sliders) to change modes, select personal gestures, adjust the overlay or choose an audio output. Tap the FPS indicator during tracking to view camera diagnostics. Opening a dialog pauses analysis and clears unconfirmed titles. The preview stays live. Closing the dialog keeps the draft. Start the sign again after closing.
 
-**Ketma-ket ishoralar · sinov** uses a [local transition model](docs/uzsl-stream.md) to check several possible starting points together. You can keep your hands in view and move directly into the next sign. Each sign can span up to 16 seconds. The three-sign check uses joined dictionary recordings. Performance on natural signing by new people remains unmeasured. Repeat a word with **Ishorani takrorlash** before signing again or briefly lower both hands out of frame.
+**Ketma-ket ishoralar · sinov** looks for consecutive signs without lowering your hands and always asks for review. It is off by default because it proposes more wrong words. Repeat a word with **Ishorani takrorlash** before signing again or briefly lower both hands out of frame.
 
-For isolated signs, turn off **Ketma-ket ishoralar · sinov**. Show a complete movement and move your hands out of view for about half a second or choose **Ishorani yakunlash**. In isolated hands-only mode, stable matches can enter the draft directly. Check the text before using it.
+By default, show a complete sign once and move your hands out of view for about half a second or choose **Ishorani yakunlash**. Stable matches can enter the draft directly. Check the text before using it.
 
 Keep both palms inside the frame where possible. The [hand tracker](docs/camera-performance.md) can recheck a fast entry at the edge in both UzSL modes. Brief losses of tracking can still interrupt a sign.
 
-For the **Yuz va yelka · sinov** model, keep your face and shoulders in frame. Five green reference points locate the hands relative to the signer. Confirm a suggestion to insert it. This mode uses additional CPU and may reduce FPS. Uncheck it for the original hand model. See [context model and evidence](docs/uzsl-context.md).
+The optional **Yuz va yelka · sinov** mode locates the hands relative to the face and shoulders. Keep them in frame. It uses additional CPU and did not improve accuracy in our check.
 
-The [updated models](docs/uzsl-variants.md) learn two forms of **Tanishmoq** from the dictionary. Both UzSL modes [check direction and movement order](docs/uzsl-phases.md) before proposing a word. If the direction or sequence is unconfirmed, compare with the dictionary and show the sign from beginning to end.
+The [current classifier](docs/uzsl-fewshot.md) was pretrained on the open Slovo dataset and compares your sign with the dictionary. It does not verify the order of movements.
 
 The panel below the video shows three live estimates and a final ranking including the other class. Scores can be high even for a rejected motion. Choose a word manually when offered. A manual pick edits the draft without changing the recognized word history.
 
@@ -28,7 +28,7 @@ If **Video** and **Ko‘rish** both stay near 1 FPS, keep the camera view open f
 
 If **Video** is fast but **Ko‘rish** stays low, supported browsers can supply fresh frames directly to UzSL, including widescreen video such as 854×480. Check **Tahlil** after a few seconds to see the actual analysis rate. If only **Tahlil** is slow, the tracker may be limited by CPU speed. See [camera checks and limitations](docs/camera-performance.md).
 
-See [model, test results and limitations](docs/uzsl-live.md). This experiment cannot translate continuous signing.
+See [how it works, test results and limitations](docs/uzsl-fewshot.md). This experiment cannot translate continuous signing.
 
 ## Offline training experiment
 
@@ -116,4 +116,4 @@ Keep credentials, participant material, extracted landmarks, recordings, consent
 
 ## Vercel test site
 
-Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. The approved UzSL v2 weights are served by Vercel. Azure endpoints, the private catalog and training records are excluded. See /licenses.txt on the site for notices.
+Import the repository root with the Other preset. The root vercel.json runs `npm run build:hosted` and serves `apps/hosted/out` over HTTPS. Keep automatic production deployments on main. No environment variables are required. The build needs network access, curl, unzip and tar. Static hosting includes the camera, seven personal poses, local dictation and audio tests. It links to the original dictionary. The UzSL weights are stored in `packages/recognition/uzsl-v4.bin`. Azure endpoints, the private catalog and training records are excluded. See /licenses.txt on the site for notices.

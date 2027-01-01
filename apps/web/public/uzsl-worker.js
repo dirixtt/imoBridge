@@ -1,6 +1,6 @@
 // Single-threaded, same-origin CPU inference. Accept only the pinned release.
 importScripts("/uzsl/ort.wasm.min.js");
-let session, phases, boundaries, maxBatch;
+let session, maxBatch;
 // A fresh browser needs several small pinned files. Retry one interrupted
 // download or corrupt cache entry without ever accepting unverified bytes.
 async function download(contract, stage) {
@@ -45,23 +45,6 @@ async function load(bytes, expected) {
   )
     throw Error();
   return model;
-}
-async function checkWindow(net, name, data) {
-  if (!net || !(data instanceof Float32Array) || data.length !== 24 * 86)
-    throw Error();
-  const hands = new ort.Tensor("float32", data, [1, 24, 2, 43]);
-  try {
-    const output = (await net.run({ hands }))[name];
-    try {
-      if (output.data.length !== 24 || !output.data.every(Number.isFinite))
-        throw Error();
-      return Array.from(output.data);
-    } finally {
-      output.dispose();
-    }
-  } finally {
-    hands.dispose();
-  }
 }
 // Only combine windows from one capture endpoint. Waiting for more frames
 // here would increase latency and could mix distinct gestures.
@@ -114,27 +97,18 @@ self.onmessage = async ({ data }) => {
       maxBatch = data.load.maxBatch;
       if (!self.crypto?.subtle || typeof WebAssembly !== "object")
         throw Object.assign(Error(), { stage: "unsupported" });
-      const [main, order, starts] = await Promise.all([
-        download(data.load, data.contextual ? "context" : "model"),
-        data.phases && download(data.phases, "model"),
-        data.boundary && download(data.boundary, "boundary"),
-      ]);
+      const main = await download(
+        data.load,
+        data.contextual ? "context" : "model",
+      );
       ort.env.wasm.numThreads = 1;
       ort.env.wasm.wasmPaths = self.location.origin + "/uzsl/";
       session = await load(main, "logits,similarity");
-      if (order) phases = await load(order, "order");
-      if (starts) boundaries = await load(starts, "starts");
       self.postMessage({ ready: true });
       return;
     }
     const outputs = await infer(data.samples);
-    const order = data.order
-      ? await checkWindow(phases, "order", data.order)
-      : undefined;
-    const starts = data.trace
-      ? await checkWindow(boundaries, "starts", data.trace)
-      : undefined;
-    self.postMessage({ outputs, order, starts });
+    self.postMessage({ outputs });
   } catch (error) {
     self.postMessage({
       failed: true,

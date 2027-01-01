@@ -382,7 +382,6 @@ export function CameraPanel({
       )}
       {uzsl && (
         <Uzsl
-          useSingle={() => change({ ...options, continuous: false })}
           useHands={() => change({ ...options, contextual: false })}
           key={String(contextual) + String(continuous)}
           continuous={continuous}

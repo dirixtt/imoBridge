@@ -17,9 +17,6 @@ import {
   packHands,
   type Output,
 } from "@bridge/recognition/live";
-import { motionIssue, type MotionIssue } from "@bridge/recognition/phases";
-import boundary from "@bridge/recognition/uzsl-starts.json";
-import phases from "@bridge/recognition/uzsl-phases.json";
 import { RollingSigns } from "@bridge/recognition/stream";
 import { packContext, type Anchor } from "@bridge/recognition/context";
 import contextModel from "@bridge/recognition/uzsl-context.json";
@@ -34,7 +31,6 @@ export type Observe = (
   anchors?: Anchor[],
 ) => void;
 type Phase =
-  | MotionIssue
   | "framing"
   | "loading"
   | "failure"
@@ -89,9 +85,11 @@ function ScorePanel({ t, scores }: { t: Words; scores: Scores }) {
 }
 
 const reviewLimit = 8;
+// One dictionary example per word leaves real signs below the automatic
+// threshold. Offer the closest titles, but none the model rules out.
+const offered = ({ id, score }: Candidate) => id > 0 && score >= 0.02;
 export function Uzsl({
   useHands,
-  useSingle,
   continuous,
   contextual,
   t,
@@ -103,7 +101,6 @@ export function Uzsl({
   edit,
 }: {
   useHands: () => void;
-  useSingle: () => void;
   t: Words;
   contextual: boolean;
   continuous: boolean;
@@ -177,9 +174,9 @@ export function Uzsl({
   useEffect(() => {
     if (!sessionOpen) return;
     const gate = new IsolatedSigns(contract);
-    const stream = continuous
-      ? new RollingSigns(contract, phases.rollingMargin, boundary)
-      : null;
+    // One performance is enough. The former phase model was fitted on clips
+    // that repeat each sign and rejected a single one as a fragment.
+    const stream = continuous ? new RollingSigns(contract) : null;
     let job: ReturnType<RollingSigns["next"]>;
     // At most one classifier request can be outstanding. Only measure the
     // worker round trip, never startup, the signing interval or user review.
@@ -192,12 +189,8 @@ export function Uzsl({
       timer = setTimeout(fail, 8000);
       sentAt = performance.now();
       worker!.postMessage(
-        { samples: job.samples, order: job.order, trace: job.trace },
-        [
-          ...job.samples.map((row) => row.buffer),
-          ...(job.order ? [job.order.buffer] : []),
-          ...(job.trace ? [job.trace.buffer] : []),
-        ],
+        { samples: job.samples },
+        job.samples.map((row) => row.buffer),
       );
     }
     let worker: Worker | undefined,
@@ -235,7 +228,7 @@ export function Uzsl({
       timer = setTimeout(fail, 8000);
       sentAt = performance.now();
       worker!.postMessage(
-        { samples, order: kind === "final" ? samples[0] : undefined },
+        { samples },
         samples.map((s) => s.buffer),
       );
     }
@@ -298,8 +291,6 @@ export function Uzsl({
             failed?: boolean;
             stage?: Failure;
             outputs?: Output[];
-            order?: number[];
-            starts?: number[];
           };
         }) => {
           if (stopped || current !== worker) return;
@@ -384,15 +375,10 @@ export function Uzsl({
               return;
             }
             try {
-              const result = completed.finish(
-                data.outputs,
-                data.order,
-                data.starts,
-              );
+              const result = completed.finish(data.outputs);
               if (result) {
                 setScores({ live: true, items: result.scores });
-                if (result.issue) show(result.issue);
-                else if (result.title) {
+                if (result.title) {
                   replaceQueue([...queue.current, result.title]);
                   show("suggestion");
                   if (queue.current.length >= reviewLimit) stream.interrupt();
@@ -426,17 +412,6 @@ export function Uzsl({
             if (live) return;
             const result = resolveTitle(data.outputs, contract, reviewOnly);
             if (!result) return show("unknown");
-            try {
-              const issue = motionIssue(
-                items[0].id,
-                data.order,
-                contract.labels.length,
-                phases.margin,
-              );
-              if (issue) return show(issue);
-            } catch {
-              return fail();
-            }
             if ("word" in result) add(result.word);
             else {
               suggest(result.suggestion);
@@ -447,8 +422,6 @@ export function Uzsl({
         worker.postMessage({
           load: contract,
           contextual,
-          phases,
-          boundary: continuous ? boundary : undefined,
         });
       } catch {
         fail("runtime");
@@ -588,15 +561,15 @@ export function Uzsl({
           </div>
         )}
         {active &&
-          phase === "unknown" &&
+          (phase === "unknown" || phase === "suggestion") &&
           scores &&
           !scores.live &&
-          scores.items[0]?.id > 0 &&
-          scores.items[0].score >= 0.2 && (
+          scores.items.some(offered) && (
             <div className="uz-review uz-manual">
               <span>{t.uzChoose}</span>
               {scores.items
-                .filter((item) => item.id && item.score >= 0.05)
+                .filter(offered)
+                .filter(({ id }) => contract.labels[id] !== suggestion)
                 .map(({ id }) => (
                   <button
                     key={id}
@@ -624,11 +597,6 @@ export function Uzsl({
             <button className="test" onClick={() => attempt((n) => n + 1)}>
               {t.uzRetry}
             </button>
-            {continuous && failure === "boundary" && (
-              <button className="test use-single" onClick={useSingle}>
-                {t.useSingle}
-              </button>
-            )}
             {contextual && failure === "context" && (
               <button className="test use-hands" onClick={useHands}>
                 {t.useHands}

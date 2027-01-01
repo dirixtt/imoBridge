@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openSettings, closeSettings } from "./preferences.mjs";
-import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
+import { openSettings, closeSettings, recognition } from "./preferences.mjs";
 import context from "../packages/recognition/uzsl-context.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
 
@@ -43,7 +42,7 @@ test("fresh mobile view keeps text, audio and camera private before start", asyn
     await expect(page.locator(".entry textarea")).toBeInViewport();
     await openSettings(page);
     await expect(menu).toBeVisible();
-    await expect(menu.locator(".switches input:checked")).toHaveCount(4);
+    await expect(menu.locator(".switches input:checked")).toHaveCount(2);
     await expect(menu.locator(".uz-mode").first()).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -63,25 +62,20 @@ test("fresh mobile view keeps text, audio and camera private before start", asyn
   expect(requests).toEqual([]);
 });
 
-test("fresh camera retries only the missing sequence file and keeps the model on pause", async ({
+test("fresh camera retries an interrupted model file and keeps the model on pause", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const requests = [];
   await page.route("**/uzsl/*.onnx", (route) => {
-    const isBoundary = route
-      .request()
-      .url()
-      .endsWith(boundary.sha256 + ".onnx");
-    const interrupt = isBoundary && !requests.includes("boundary");
-    requests.push(isBoundary ? "boundary" : "other");
-    return interrupt
+    requests.push(route.request().url());
+    return requests.length === 1
       ? route.fulfill({ status: 503, body: "" })
       : route.continue();
   });
   await page.goto("/");
   await page.locator(".intro button").click();
-  const framing = page.locator("[data-phase=framing]");
+  const framing = page.locator("[data-phase=ready]");
   await expect(framing).toBeVisible({ timeout: 60000 });
   await expect(page.locator(".fps")).toContainText(/[1-9]\d* FPS/, {
     timeout: 30000,
@@ -94,21 +88,24 @@ test("fresh camera retries only the missing sequence file and keeps the model on
   await expect(page.locator("[data-phase=off]")).toBeEmpty();
   await page.locator(".live-controls .primary").click();
   await expect(framing).toBeVisible();
-  expect(requests.sort()).toEqual(["boundary", "boundary", "other", "other"]);
+  expect(requests).toHaveLength(2);
   await page.locator(".live-controls .secondary").click();
 });
 
 test("a context download failure offers explicitly switching to hands while keeping sequences", async ({
   page,
 }) => {
-  await page.route("**/uzsl/" + context.sha256 + ".onnx", (r) => r.abort());
+  const file = "**/uzsl/" + context.sha256 + ".onnx";
+  await page.route(file, (r) => r.abort());
   await page.goto("/");
+  await recognition(page, { context: true, rolling: true });
   await page.locator(".entry textarea").fill("Salom");
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=failure]")).toContainText(
     "Yuz va yelka",
     { timeout: 60000 },
   );
+  await page.unroute(file);
   await page.locator(".use-hands").click();
   await expect(page.locator("[data-phase=ready]")).toContainText("ketma-ket", {
     timeout: 60000,
@@ -142,6 +139,7 @@ test("page canvas fallback tracks a synthetic palm with real MediaPipe and real 
       return window.cam;
     };
   });
+  await recognition(page, { context: true, rolling: true });
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=framing]")).toBeVisible({
     timeout: 60000,
@@ -179,6 +177,7 @@ test("a fresh device recovers from a failed runtime import while tracking is sti
   await page.goto("/");
   const draft = page.locator(".entry textarea");
   await draft.fill("Salom");
+  await recognition(page, { context: true, rolling: true });
   await page.locator(".intro button").click();
   try {
     await expect.poll(() => requests, { timeout: 30000 }).toBe(2);
@@ -205,6 +204,7 @@ test("persistent runtime failure stops after one retry and manual recovery keeps
     return route.fulfill({ status: 503, body: "" });
   });
   await page.goto("/");
+  await recognition(page, { context: true, rolling: true });
   await page.locator(".intro button").click();
   await expect(page.locator("[data-phase=failure]")).toBeVisible({
     timeout: 60000,

@@ -3,8 +3,6 @@ import { recognition } from "./preferences.mjs";
 import { chromium } from "@playwright/test";
 import baseline from "../packages/recognition/uzsl-model.json" with { type: "json" };
 import context from "../packages/recognition/uzsl-context.json" with { type: "json" };
-import boundary from "../packages/recognition/uzsl-starts.json" with { type: "json" };
-import phases from "../packages/recognition/uzsl-phases.json" with { type: "json" };
 import { palm } from "./palm-fixture.mjs";
 import { slowCameraFile } from "./rate-fixture.mjs";
 import { previewFixture } from "./preview-fixture.mjs";
@@ -375,55 +373,47 @@ try {
   }));
   // Time verification and rolling searches separately. No camera data enters this probe.
   await page.locator(".live-controls .secondary").click();
-  const onnx = await page.evaluate(
-    async ({ contract, phases, boundary }) => {
-      const worker = new Worker("/uzsl-worker.js");
-      await new Promise((resolve, reject) => {
-        worker.addEventListener(
-          "message",
-          (e) => (e.data.ready ? resolve() : reject(Error("ONNX failed"))),
-          { once: true },
-        );
-        worker.onerror = () => reject(Error("Worker unavailable"));
-        worker.postMessage({ load: contract, phases, boundary });
-      });
-      const measure = async (count, search) => {
-        const ticks = [];
-        const windows = Array.from({ length: count }, (_, i) =>
-          Float32Array.from({ length: 24 * 86 }, (_, j) =>
-            j % 43 === 42 ? 1 : 0.4 + 0.2 * Math.sin(((i + 2) * j) / 2000),
-          ),
-        );
-        const extra = search ? "trace" : "order";
-        for (let i = 0; i < 78; i++) {
-          const samples = windows.map((w) => w.slice());
-          const frame = windows[0].slice();
-          const t = performance.now();
-          const result = await new Promise((resolve) => {
-            worker.addEventListener("message", ({ data }) => resolve(data), {
-              once: true,
-            });
-            worker.postMessage(
-              { samples, [extra]: frame },
-              [...samples, frame].map((w) => w.buffer),
-            );
+  const onnx = await page.evaluate(async (contract) => {
+    const worker = new Worker("/uzsl-worker.js");
+    await new Promise((resolve, reject) => {
+      worker.addEventListener(
+        "message",
+        (e) => (e.data.ready ? resolve() : reject(Error("ONNX failed"))),
+        { once: true },
+      );
+      worker.onerror = () => reject(Error("Worker unavailable"));
+      worker.postMessage({ load: contract });
+    });
+    const measure = async (count) => {
+      const ticks = [];
+      const windows = Array.from({ length: count }, (_, i) =>
+        Float32Array.from({ length: 24 * 86 }, (_, j) =>
+          j % 43 === 42 ? 1 : 0.4 + 0.2 * Math.sin(((i + 2) * j) / 2000),
+        ),
+      );
+      for (let i = 0; i < 78; i++) {
+        const samples = windows.map((w) => w.slice());
+        const t = performance.now();
+        const result = await new Promise((resolve) => {
+          worker.addEventListener("message", ({ data }) => resolve(data), {
+            once: true,
           });
-          if (
-            result.outputs?.length !== count ||
-            !(search ? result.starts : result.order)
-          )
-            throw Error("Missing ONNX outputs");
-          if (i >= 18) ticks.push(performance.now() - t);
-        }
-        return ticks;
-      };
-      const verification = await measure(3, false);
-      const search = await measure(10, true);
-      worker.terminate();
-      return { verification, search };
-    },
-    { contract: policy, phases, boundary },
-  );
+          worker.postMessage(
+            { samples },
+            samples.map((w) => w.buffer),
+          );
+        });
+        if (result.outputs?.length !== count)
+          throw Error("Missing ONNX outputs");
+        if (i >= 18) ticks.push(performance.now() - t);
+      }
+      return ticks;
+    };
+    const verification = await measure(3);
+    const search = await measure(10);
+    worker.terminate();
+    return { verification, search };
+  }, policy);
   const { rows, seconds } = stats;
   if (!rows.length && !dictionary) throw Error("No analyzed frames");
   const rate = (n) => (n === null ? null : +(n / seconds).toFixed(2));
@@ -536,7 +526,7 @@ try {
             )
           : null,
       onnx3WithOrderMs: quantiles(onnx.verification),
-      onnx10WithStartsMs: quantiles(onnx.search),
+      onnx10Ms: quantiles(onnx.search),
       cpuPercentOneCore: Math.round((cpuSeconds / seconds) * 100),
     }),
   );

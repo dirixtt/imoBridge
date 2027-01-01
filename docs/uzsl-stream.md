@@ -1,5 +1,7 @@
 # Rolling sign review · stream-v6
 
+> Historical notes. The app now uses the [one-example classifier](uzsl-fewshot.md). The results below treated clips with two performances as one sign.
+
 Version 6 searches around the learned start and batches candidate windows. Version 5 adds an optional learned transition detector to rolling review and allows a 16-second prefix. Version 4 checks the start and end of hand absence on each tracker reply. It retains the 8 Hz model input. The [current verifier](uzsl-variants.md) applies a stricter margin when searching multiple intervals. Version 3 added [motion order verification](uzsl-phases.md) to the winning window in both models. Earlier experiments below describe versions 1 and 2.
 
 This experiment spots sequences of isolated dictionary titles and starts enabled. Turn off **Ketma-ket ishoralar · sinov** in **Sozlamalar** for isolated review. It works locally with the existing 20-title hands or face/shoulder model. The two classifiers share the updated motion verifier. Personal shortcuts remain independent.

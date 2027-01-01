@@ -1,5 +1,7 @@
 # UzSL motion order verification · 2026-12-29
 
+> Historical notes. The app now uses the [one-example classifier](uzsl-fewshot.md). The results below treated clips with two performances as one sign.
+
 [PhaseNet](../ai/train_phases.py) adds a local CPU check for both UzSL models, including rolling review. The [contract](../packages/recognition/uzsl-phases.json) pins a 282,659-byte ONNX model and 24 outputs. The first 21 outputs align with the base classifier including background. Three more describe artificial reverse, reordered and partial examples. These are training transformations. They do not assert that a given movement is linguistically invalid.
 
 For a single sign the verifier sees the same complete 24-step interval as the first classification. In rolling mode it checks the winning interval only when checking the two shorter endings. No extra inference is run for the live preview or each search window. The worker verifies the model digest before use. A missing or corrupted model stops recognition and leaves typing available.

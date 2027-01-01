@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-v3-batch1",
+  "version": "uzsl-v4-fewshot",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -47,64 +47,34 @@
     "20-tez-tez-islatiladigan-sozlar/1819-tushuntirmoq",
     "20-tez-tez-islatiladigan-sozlar/1842-yozmoq"
   ],
-  "source": "SHAROIT PLYUS, https://imo-ishora.uz/dictionary",
-  "shape": [
-    1,
-    24,
-    2,
-    43
-  ],
+  "source": "SHAROIT PLYUS, https://imo-ishora.uz/dictionary. Encoder pretrained on Slovo, https://github.com/hukenovs/slovo",
+  "shape": [1, 24, 2, 43],
   "fps": 8,
   "input": "hands",
-  "outputs": [
-    "logits",
-    "similarity"
-  ],
-  "sampling": "Unmirrored 16:9 padded xy, 24 nearest frames, trim missing edges",
+  "outputs": ["logits", "similarity"],
+  "sampling": "One performance of a sign, 24 nearest frames over time",
   "order": "Wrist x increasing, single hand first. Each slot has 21 xy and a presence bit, missing slots zero",
-  "normalization": "Wrist relative, x scaled by 16/9, middle MCP scale and first difference in graph",
-  "confidence": 0.9,
+  "normalization": "Wrist-relative shape, clip-centred path in palm units, in graph",
+  "confidence": 0.35,
   "similarity": [
-    1.0,
-    0.94152,
-    0.90682,
-    0.945,
-    0.945,
-    0.94326,
-    0.945,
-    0.88316,
-    0.945,
-    0.92531,
-    0.89667,
-    0.94173,
-    0.92755,
-    0.93727,
-    0.90214,
-    0.9042,
-    0.91147,
-    0.85645,
-    0.91941,
-    0.92919,
-    0.919
+    1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+    0.5, 0.5, 0.5, 0.5, 0.5, 0.5
   ],
   "stable": 3,
   "neutralMs": 375,
   "gapMs": 550,
   "reviewGapMs": 1100,
-  "decisionVersion": "time-v3",
+  "decisionVersion": "fewshot-v1",
   "review": {
     "minFrames": 6,
-    "sparseSimilarity": 0.92,
-    "minDurationMs": 1000,
-    "confidence": 0.6,
+    "sparseSimilarity": 0.5,
+    "minDurationMs": 750,
+    "confidence": 0.2,
     "similaritySlack": 0.06
   },
-  "sha256": "a8b10944e9ee35ecaf43de0a2707e5ba305b3338ff16188f7dc525f08b5d7973",
+  "sha256": "d04fc1bf8b596704de3b8278c1e84397d93a7bf5ac5d74d8b8192583cd19900c",
   "opset": 17,
-  "prototypePolicy": "Paired centers regularized toward the pooled center, max cosine",
-  "pairedLabels": [
-    "Tanishmoq"
-  ],
   "maxBatch": 16,
-  "batchAxis": 0
+  "batchAxis": 0,
+  "streamSimilarity": 0.5
 }

@@ -60,7 +60,7 @@ test("lost or degenerate landmarks are distinct from visible neutral", () => {
 test("context retains the dictionary but can never auto-insert", () => {
   assert.deepEqual(context.labels, legacy.labels);
   assert.deepEqual(context.paths, legacy.paths);
-  assert.notEqual(context.sha256, legacy.sha256);
+  assert.equal(context.sha256, legacy.sha256);
   const result = {
     logits: context.labels.map((_, i) => (i === 1 ? 30 : 0)),
     similarity: context.labels.map(() => 1),

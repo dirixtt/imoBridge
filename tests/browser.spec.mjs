@@ -318,7 +318,7 @@ async function checkSlowPreview(page, wide) {
     window.Worker = class extends Worker {
       constructor(url, options) {
         super(url, options);
-        if (options?.name !== "context") return;
+        if (!["uzsl", "context"].includes(options?.name)) return;
         const send = this.postMessage.bind(this);
         let last;
         this.postMessage = (data, transfer) => {

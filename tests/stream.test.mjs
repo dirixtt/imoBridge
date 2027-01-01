@@ -65,7 +65,7 @@ test("static hands, unknown motion, weak similarity and conflicts do not qualify
   const { run, titles } = simulation();
   assert.equal(run(100, 2, 1, true), 0);
   run(60, 0);
-  run(20, 2, 0.93);
+  run(20, 2, model.streamSimilarity - 0.02);
   run(40, (i) => (i % 2 ? 2 : 3));
   assert.deepEqual(titles, []);
 });
@@ -410,4 +410,18 @@ test("a learned onset offers neighbouring starts only after a confirmed sign", (
   assert.ok([12, 14, 16].every((i) => starts.includes(i)));
   assert.equal(starts.length, new Set(starts).size);
   assert.ok(starts.length <= model.maxBatch);
+});
+
+test("one performance is enough without a phase model", () => {
+  const stream = new RollingSigns(model);
+  const titles = [];
+  for (let i = 0; i < 20; i++) {
+    stream.push(i * 125, hand(i));
+    for (let job = stream.next(); job; job = stream.next()) {
+      const result = job.finish(job.samples.map(() => output(2)));
+      assert.equal(result?.issue, undefined);
+      if (result?.title) titles.push(result.title);
+    }
+  }
+  assert.deepEqual(titles, ["Rahmat"]);
 });

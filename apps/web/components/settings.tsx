@@ -3,8 +3,8 @@ import type { Words } from "@/locales";
 
 export const defaults = {
   uzsl: true,
-  contextual: true,
-  continuous: true,
+  contextual: false,
+  continuous: false,
   overlay: true,
   mirror: true,
 };

@@ -1,5 +1,5 @@
 {
-  "version": "uzsl-context-v2-batch1",
+  "version": "uzsl-v4-fewshot-context",
   "status": "experimental",
   "labels": [
     "__other__",
@@ -47,68 +47,38 @@
     "20-tez-tez-islatiladigan-sozlar/1819-tushuntirmoq",
     "20-tez-tez-islatiladigan-sozlar/1842-yozmoq"
   ],
-  "source": "SHAROIT PLYUS, https://imo-ishora.uz/dictionary",
-  "shape": [
-    1,
-    24,
-    2,
-    43
-  ],
+  "source": "SHAROIT PLYUS, https://imo-ishora.uz/dictionary. Encoder pretrained on Slovo, https://github.com/hukenovs/slovo",
+  "shape": [1, 24, 2, 43],
   "fps": 8,
   "input": "hands",
-  "outputs": [
-    "logits",
-    "similarity"
-  ],
-  "sampling": "Canonical 16:9 xy at 8 Hz, clip ends sampled by time-v3",
+  "outputs": ["logits", "similarity"],
+  "sampling": "One performance of a sign, 24 nearest frames over time",
   "order": "Wrist x increasing, single hand first. Each slot has 21 xy and a presence bit, missing slots zero",
   "normalization": "Pose 0,9,10 weighted 2:3:3 at (0.5,0.34), level shoulders 11,12 spanning half canvas height, min visibility 0.5. Graph adds five fingertip offsets per hand.",
-  "confidence": 0.9,
+  "confidence": 0.35,
   "similarity": [
-    1.0,
-    0.92,
-    0.92,
-    0.92,
-    0.945,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92,
-    0.92
+    1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+    0.5, 0.5, 0.5, 0.5, 0.5, 0.5
   ],
   "stable": 3,
   "neutralMs": 375,
   "gapMs": 550,
   "reviewGapMs": 1100,
-  "decisionVersion": "time-v3",
+  "decisionVersion": "fewshot-v1",
   "review": {
     "minFrames": 6,
-    "sparseSimilarity": 0.92,
-    "minDurationMs": 1000,
-    "confidence": 0.6,
+    "sparseSimilarity": 0.5,
+    "minDurationMs": 750,
+    "confidence": 0.2,
     "similaritySlack": 0.06
   },
-  "sha256": "1e4893db8b7307df37a3414cd33eeedb7fa7901aa68a91d3937aa6ccd23f967d",
+  "sha256": "d04fc1bf8b596704de3b8278c1e84397d93a7bf5ac5d74d8b8192583cd19900c",
   "opset": 17,
   "handDigest": "1c454b1f487e6a9f46d1e2cda05454c00189735d250e427d3b472e30c843ede1",
   "poseDigest": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
   "poseIntervalMs": 250,
   "manualOnly": true,
-  "prototypePolicy": "Paired centers regularized toward the pooled center, max cosine",
-  "pairedLabels": [
-    "Tanishmoq"
-  ],
   "maxBatch": 16,
-  "batchAxis": 0
+  "batchAxis": 0,
+  "streamSimilarity": 0.5
 }

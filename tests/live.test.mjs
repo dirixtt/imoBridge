@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import context from "../packages/recognition/uzsl-context.json" with { type: "json" };
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -64,18 +67,18 @@ test("decision rejects background, low score, dissimilar, unstable and invalid o
   assert.deepEqual(resolveTitle([a, a, a], policy, true), {
     suggestion: "Rahmat",
   });
-  assert.deepEqual(resolveTitle([a, a, result(2, 4)], policy, false), {
+  assert.deepEqual(resolveTitle([a, a, result(2, 2.2)], policy, false), {
     suggestion: "Rahmat",
   });
   assert.equal(
-    resolveTitle([a, result(2, 4), result(2, 4)], policy, false),
+    resolveTitle([a, result(2, 2.2), result(2, 2.2)], policy, false),
     null,
   );
-  assert.equal(resolveTitle([a, a, result(2, 14, 0.91)], policy, true), null);
+  assert.equal(resolveTitle([a, a, result(2, 14, 0.43)], policy, true), null);
   for (const r of [
     result(0),
     result(1),
-    result(2, 2),
+    result(2, 1),
     result(2, 14, 0.01),
     result(2, NaN),
     result(2, 10, Infinity),
@@ -212,4 +215,11 @@ test("12–16 second motions require review and an overrun requires release", ()
       assert.equal(segment.samples[0][0], frame(0)[0]);
     }
   }
+});
+
+test("the bundled classifier matches both pinned contracts", async () => {
+  const bytes = await readFile("packages/recognition/uzsl-v4.bin");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  for (const contract of [policy, context])
+    assert.equal(contract.sha256, digest);
 });

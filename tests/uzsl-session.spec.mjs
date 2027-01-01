@@ -31,11 +31,10 @@ async function injectWorkers(page) {
       reply(data) {
         queueMicrotask(() => this.onmessage?.({ data }));
       }
-      postMessage({ frame, epoch, load, samples, phases, order, trace }) {
+      postMessage({ frame, epoch, load, samples }) {
         if (load) {
           state.version = load.version;
           this.labels = load.labels;
-          this.phaseLabels = phases.labels;
           state.loads++;
           this.reply({ ready: true });
           return;
@@ -83,12 +82,6 @@ async function injectWorkers(page) {
         }));
         const reply = {
           outputs,
-          starts: trace && Array(24).fill(0),
-          order:
-            order &&
-            this.phaseLabels.map((_, i) =>
-              i === (state.orderId ?? state.id) ? 15 : 0,
-            ),
         };
         if (samples.length === 1) {
           if (state.defer) state.sendPreview = () => this.reply(reply);
@@ -240,7 +233,7 @@ test("sparse dictionary matches require review and a manual end waits for neutra
   await expect(candidate).toHaveText("Rahmat");
   await expect(draft).toHaveValue("Test");
   await expect(source).toHaveCount(0);
-  await page.locator(".uz-review .test").click();
+  await page.locator(".uz-review:not(.uz-manual) .test").click();
   await expect(candidate).toHaveCount(0);
   await expect(draft).toHaveValue("Test");
   await sparse();
@@ -366,7 +359,7 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   });
   expect(
     await page.evaluate(() => [window.fixture.mode, window.fixture.version]),
-  ).toEqual(["context", "uzsl-context-v2-batch1"]);
+  ).toEqual(["context", "uzsl-v4-fewshot-context"]);
   await page.evaluate(() =>
     Object.assign(window.fixture, {
       replies: 1,
@@ -390,7 +383,7 @@ test("synthetic context requires framing and explicit acceptance even for a unan
   await recognition(page);
   await expect
     .poll(() => page.evaluate(() => window.fixture.version))
-    .toBe("uzsl-v3-batch1");
+    .toBe("uzsl-v4-fewshot");
   await expect(draft).toHaveValue("Rahmat");
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
@@ -452,8 +445,7 @@ test("rolling review retains a word once through synthetic framing loss", async 
 }) => {
   await injectWorkers(page);
   await page.goto("/");
-  await expect(page.locator(".context-controls input")).toBeChecked();
-  await expect(page.locator(".stream-control input")).toBeChecked();
+  await recognition(page, { context: true, rolling: true });
   await page.locator(".intro button").click();
   const review = page.locator(".stream-review li");
   await expect(page.locator("[data-phase=framing]")).toBeVisible({
@@ -485,41 +477,6 @@ test("rolling review retains a word once through synthetic framing loss", async 
   });
   await expect(review).toHaveText(["Rahmat", "Yordam"], { timeout: 25000 });
   await expect(page.locator(".entry textarea")).toHaveValue("");
-  await page.locator(".live-controls .secondary").click();
-});
-
-test("synthetic order veto blocks a confident title until a complete sign", async ({
-  page,
-}) => {
-  await injectWorkers(page);
-  await page.goto("/");
-  await recognition(page);
-  await page.locator(".intro button").click();
-  await expect(page.locator("[data-phase=ready]")).toBeVisible({
-    timeout: 30000,
-  });
-  const draft = page.locator(".entry textarea");
-  await draft.fill("Test");
-  for (const [orderId, phase] of [
-    [21, "direction"],
-    [22, "sequence"],
-    [2, "added"],
-  ]) {
-    await page.evaluate(
-      (orderId) =>
-        Object.assign(window.fixture, {
-          replies: 1,
-          frames: 20,
-          id: 2,
-          orderId,
-        }),
-      orderId,
-    );
-    await expect(page.locator("[data-phase=" + phase + "]")).toBeVisible({
-      timeout: 20000,
-    });
-    await expect(draft).toHaveValue(orderId === 2 ? "Test Rahmat" : "Test");
-  }
   await page.locator(".live-controls .secondary").click();
 });
 

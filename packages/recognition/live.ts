@@ -5,6 +5,8 @@ export type Policy = {
   labels: string[];
   manualOnly?: boolean;
   similarity: number[];
+  // Floor for every view in rolling mode. Cosine scales differ by encoder.
+  streamSimilarity?: number;
   confidence: number;
   stable: number;
   fps: number;

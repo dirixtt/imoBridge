@@ -55,7 +55,7 @@ type Request = {
 
 export class RollingSigns {
   private policy: Policy;
-  private margin: number;
+  private margin?: number;
   private rows: Tracked[] = [];
   private onset?: StartPolicy;
   private last = -Infinity;
@@ -74,7 +74,7 @@ export class RollingSigns {
   private epoch = 0;
   private inFlight = false;
 
-  constructor(policy: Policy, margin: number, onset?: StartPolicy) {
+  constructor(policy: Policy, margin?: number, onset?: StartPolicy) {
     this.margin = margin;
     this.onset = onset;
     this.policy = policy;
@@ -341,7 +341,10 @@ export class RollingSigns {
         h.id !== 0 &&
         h.scores[0].score >= this.policy.confidence &&
         outputs[h.index].similarity[h.id] >=
-          Math.max(0.945, this.policy.similarity[h.id]),
+          Math.max(
+            this.policy.streamSimilarity ?? 0.945,
+            this.policy.similarity[h.id],
+          ),
     );
     const best = eligible[0];
     const conflict = eligible.find((h) => h.id !== best?.id);
@@ -398,19 +401,19 @@ export class RollingSigns {
   ): Event | null {
     const views = [first, ...tail];
     const scores = rankTitles(views, this.policy);
+    const floor = this.policy.streamSimilarity ?? 0.945;
     const result = resolveTitle(views, this.policy, true);
     if (
       !result ||
-      views.some((o) => o.similarity[hit.id] < 0.94) ||
+      views.some((o) => o.similarity[hit.id] < floor - 0.005) ||
       hit.id === this.lastId
     )
       return { scores };
-    const issue = motionIssue(
-      hit.id,
-      order,
-      this.policy.labels.length,
-      this.margin,
-    );
+    // The phase model is optional. Without it no movement order is claimed.
+    const issue =
+      this.margin === undefined
+        ? null
+        : motionIssue(hit.id, order, this.policy.labels.length, this.margin);
     // Only a phase mismatch can trigger one new verification. The new
     // interval must pass all three endings and its own motion check.
     if (issue === "sequence" && alternate) {

@@ -1,5 +1,7 @@
 # UzSL paired prototypes and motion order · 2026-12-29
 
+> Historical notes. The app now uses the [one-example classifier](uzsl-fewshot.md). The results below treated clips with two performances as one sign.
+
 The vocabulary remains 20 dictionary titles. The original hand classifier is uzsl-v3, the optional face and shoulders classifier is uzsl-context-v2 and the shared motion verifier is uzsl-phases-v2. Recognition still runs in the browser. Rolling suggestions require confirmation. No speech or camera data is sent for recognition.
 
 ## Why Tanishmoq disappeared

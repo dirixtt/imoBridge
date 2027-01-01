@@ -1,0 +1,12 @@
+{
+  "similarity": 0.5,
+  "stream": 0.5,
+  "confidence": 0.35,
+  "review": {
+    "minFrames": 6,
+    "sparseSimilarity": 0.5,
+    "minDurationMs": 750,
+    "confidence": 0.2,
+    "similaritySlack": 0.06
+  }
+}

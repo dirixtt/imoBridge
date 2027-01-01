@@ -139,3 +139,7 @@ Compared with 2eac6f8, the default mode averaged 0.95 → 9.7 analyses/s on a ge
 ## 2027-01-01 · Recover wide video on slow preview callbacks
 
 UzSL can now check source timestamps before resizing widescreen frames when preview notifications lag. The normal preview path is unchanged. Compared with c747398, two ten-second trials per mode with moving generated palms at 854×480 and about one callback/s averaged 0.95 → 5.35 analyses/s by default and 1.00 → 5.89 with hands only. Gaps over 550 ms fell from 35 to zero. Default browser CPU rose from 61% to 145% of one logical core. [Paired checks and limitations](camera-performance.md) include an unchanged miss at an abrupt cut and CPU-related stalls. No model or vocabulary changes. The 10–15 FPS target and phone checks remain open. Next, reduce hand computation without missing the arrival of a second hand and check sign sequences on unseen signers.
+
+## 2027-01-01 · Recognize a sign shown once
+
+Dictionary clips contain two performances each, and the former phase model rejected a single one. Replaced the classifiers with an [encoder pretrained on Slovo](uzsl-fewshot.md) that compares a sign with its dictionary example. One sign at a time with hands only is now the default, with the closest words offered as buttons. A physical webcam test is still pending.

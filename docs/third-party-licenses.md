@@ -46,3 +46,7 @@ UzSL v2 is an independent imoBridge ONNX model trained from selected [SHAROIT PL
 The additional opt-in model uses the same authorized SHAROIT PLYUS inventory and Vercel distribution scope as v2. It is trained locally from scratch. Only classifier weights and the contract are released, with dictionary attribution. The five landmarks used for normalization are transient and no face template is created.
 
 Google [MediaPipe Pose Landmarker Lite](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite), [float16 v1 task](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task). The LiteRT community model metadata lists Apache-2.0. The hosted demo includes Google's unmodified task archive and the Apache license. SHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`.
+
+## UzSL v4
+
+The sign encoder is a modified derivative of the hand landmarks of [Slovo](https://github.com/hukenovs/slovo) by Kapitanov, Kvanchiani, Nagaev and Petrova, under its [public license with attribution and conditions reserved](https://github.com/hukenovs/slovo/blob/master/license/en_us.pdf). `packages/recognition/uzsl-v4.bin` carries the same license and includes reference vectors computed from the authorized SHAROIT PLYUS clips. See [details](uzsl-fewshot.md#rights).
