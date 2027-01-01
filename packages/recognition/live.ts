@@ -7,6 +7,8 @@ export type Policy = {
   similarity: number[];
   // Floor for every view in rolling mode. Cosine scales differ by encoder.
   streamSimilarity?: number;
+  // Cosine floor and lead over the next word for a sign inside a phrase.
+  phrase?: { floor: number; margin: number };
   confidence: number;
   stable: number;
   fps: number;

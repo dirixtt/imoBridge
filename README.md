@@ -10,7 +10,7 @@ An independent, non-commercial accessibility prototype for Uzbekistan. The brows
 
 Open **Sozlamalar** (sliders) to change modes, select personal gestures, adjust the overlay or choose an audio output. Tap the FPS indicator during tracking to view camera diagnostics. Opening a dialog pauses analysis and clears unconfirmed titles. The preview stays live. Closing the dialog keeps the draft. Start the sign again after closing.
 
-**Ketma-ket ishoralar · sinov** looks for consecutive signs without lowering your hands. Words also go straight into the message, and the last one can be removed. It is off by default because it proposes more wrong words. Repeat a word with **Ishorani takrorlash** before signing again or briefly lower both hands out of frame.
+**Uzluksiz tarjima** is on by default. Sign without pausing, and each word enters the message about half a second after its sign ends. The last word can be removed. Turn it off in **Sozlamalar** to sign one word at a time.
 
 By default, show a complete sign once and move your hands out of view for about half a second or choose **Ishorani yakunlash**. Stable matches can enter the draft directly. Check the text before using it.
 

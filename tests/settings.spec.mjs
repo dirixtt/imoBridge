@@ -47,7 +47,7 @@ test("fresh mobile view keeps text, audio and camera private before start", asyn
     await expect(page.locator(".entry textarea")).toBeInViewport();
     await openSettings(page);
     await expect(menu).toBeVisible();
-    await expect(menu.locator(".switches input:checked")).toHaveCount(2);
+    await expect(menu.locator(".switches input:checked")).toHaveCount(3);
     await expect(menu.locator(".uz-mode").first()).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -114,7 +114,7 @@ test("a context download failure offers explicitly switching to hands while keep
   );
   await page.unroute(file);
   await page.locator(".use-hands").click();
-  await expect(page.locator("[data-phase=ready]")).toContainText("ketma-ket", {
+  await expect(page.locator("[data-phase=ready]")).toContainText("Ishora ko‘rsating", {
     timeout: 60000,
   });
   await expect(page.locator(".entry textarea")).toHaveValue("Salom");

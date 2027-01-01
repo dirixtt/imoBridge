@@ -167,3 +167,7 @@ The list grew from 20 to 35 words: family, health, travel, shopping and common v
 ## 2027-01-01 · Quieter phone screen
 
 The phone screen now shows the camera edge to edge, one capsule for pause and stop, the recognized word and one sheet with the message. Other sections moved to a menu. The analysis rate and raw scores appear only with “technical details” on in settings. Colours follow the iOS system palette. Checked in headless Chromium, not on an iPhone.
+
+## 2027-01-01 · Continuous translation by default
+
+Signs no longer need a pause between them. Assembled phrases by another dictionary signer gave 72% right words, up from 66%, and single signs 77%, up from 65% in the previous sequence mode. See [method and limits](uzsl-fewshot.md#signing-without-pauses). RollingSigns and the phase verifier remain only for comparison tools. Next, record real phrases by several signers.

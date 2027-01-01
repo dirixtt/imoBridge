@@ -17,7 +17,7 @@ import {
   packHands,
   type Output,
 } from "@bridge/recognition/live";
-import { RollingSigns } from "@bridge/recognition/stream";
+import { PhraseSigns, type Word } from "@bridge/recognition/phrase";
 import { packContext, type Anchor } from "@bridge/recognition/context";
 import contextModel from "@bridge/recognition/uzsl-context.json";
 import baseline from "@bridge/recognition/uzsl-model.json";
@@ -126,7 +126,6 @@ export function Uzsl({
   const [phase, show] = useState<Phase>("loading");
   const [scores, setScores] = useState<Scores | null>(null);
   const [latest, setLatest] = useState<Latest | null>(null);
-  const restart = useRef<(() => void) | null>(null);
   const finish = useRef<(() => void) | null>(null);
   const interrupt = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
@@ -135,18 +134,23 @@ export function Uzsl({
   const [retry, attempt] = useState(0);
   // Every recognized word goes straight into the draft. An uncertain one keeps
   // its own status, and the alternatives stay one tap away.
-  function insert(word: string, certain: boolean, options: string[]) {
+  function insert(words: Word[]) {
     if (!active || document.hidden || document.querySelector("dialog[open]"))
       return;
-    const next = insertDraft(message, word);
-    if (next === null) {
-      setLatest(null);
-      show("full");
-      return;
+    let after = message;
+    for (const { title, certain, options } of words) {
+      const before = after;
+      const next = insertDraft(before, title);
+      if (next === null) {
+        setLatest(null);
+        show("full");
+        break;
+      }
+      after = next;
+      setLatest({ word: title, before, after, options });
+      show(certain ? "added" : "suggestion");
     }
-    edit(next);
-    setLatest({ word, before: message, after: next, options });
-    show(certain ? "added" : "suggestion");
+    if (after !== message) edit(after);
   }
   const current =
     latest && (!latest.word || latest.after === message) ? latest : null;
@@ -175,13 +179,15 @@ export function Uzsl({
     const gate = new IsolatedSigns(contract);
     // One performance is enough. The former phase model was fitted on clips
     // that repeat each sign and rejected a single one as a fragment.
-    const stream = continuous ? new RollingSigns(contract) : null;
-    let job: ReturnType<RollingSigns["next"]>;
+    const stream = continuous ? new PhraseSigns(contract) : null;
+    let job: ReturnType<PhraseSigns["next"]>;
     // At most one classifier request can be outstanding. Only measure the
     // worker round trip, never startup, the signing interval or user review.
     let sentAt: number | undefined;
     function pump() {
       if (!stream || job || stopped) return;
+      const rest = stream.flush();
+      if (rest.length) add(rest);
       job = stream.next();
       if (!job) return;
       timer = setTimeout(fail, 8000);
@@ -206,7 +212,6 @@ export function Uzsl({
       receiver.current = null;
       interrupt.current = null;
       finish.current = null;
-      restart.current = null;
       stream?.reset();
       job = undefined;
       worker?.terminate();
@@ -303,11 +308,6 @@ export function Uzsl({
             show("ready");
             // Retain the loaded model on pause, never a partial gesture or an
             // outstanding prediction. Drain a stale reply before new inference.
-            restart.current = () => {
-              stream?.reset();
-              setScores(null);
-              show("ready");
-            };
             interrupt.current = () => {
               sentAt = undefined;
               stream?.reset();
@@ -373,7 +373,7 @@ export function Uzsl({
               const result = completed.finish(data.outputs);
               if (result) {
                 setScores({ live: true, items: result.scores });
-                if (result.title) add(result.title, false, []);
+                if (result.words.length) add(result.words);
               }
               pump();
             } catch {
@@ -410,7 +410,14 @@ export function Uzsl({
               .filter(offered)
               .map(({ id }) => contract.labels[id])
               .filter((label) => label !== word);
-            if (word) return add(word, !!result && "word" in result, options);
+            if (word)
+              return add([
+                {
+                  title: word,
+                  certain: !!result && "word" in result,
+                  options,
+                },
+              ]);
             setLatest({ before: "", after: "", options });
             show("unknown");
           } else fail();
@@ -494,16 +501,6 @@ export function Uzsl({
             <div className="uz-review uz-late">
               <button className="test" onClick={() => finish.current?.()}>
                 {t.uzFinish}
-              </button>
-            </div>
-          )}
-          {active && continuous && latest?.word && phase !== "failure" && (
-            <div className="uz-review">
-              <button
-                className="test stream-repeat"
-                onClick={() => restart.current?.()}
-              >
-                {t.streamRepeat}
               </button>
             </div>
           )}

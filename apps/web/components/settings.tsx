@@ -10,7 +10,7 @@ import type { Words } from "@/locales";
 export const defaults = {
   uzsl: true,
   contextual: false,
-  continuous: false,
+  continuous: true,
   overlay: true,
   mirror: true,
   diagnostics: false,

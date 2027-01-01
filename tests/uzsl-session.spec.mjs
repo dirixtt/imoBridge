@@ -83,7 +83,9 @@ async function injectWorkers(page) {
                 ? state.logit - 1
                 : 0,
           ),
-          similarity: this.labels.map(() => state.sim ?? 1),
+          similarity: this.labels.map((_, i) =>
+            i === state.id ? (state.sim ?? 1) : 0.2,
+          ),
         }));
         const reply = {
           outputs,
@@ -425,7 +427,10 @@ test("rolling signs enter the draft in order and the last one can be removed", a
   expect(
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
   ).toBe(true);
-  await page.locator(".stream-repeat").click();
+  // Lowered hands separate a deliberate repeat.
+  await page.evaluate(() => (window.fixture.frames = 0));
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => (window.fixture.frames = 200));
   await expect(draft).toHaveValue("Test Rahmat Yordam Kutmoq Kutmoq", {
     timeout: 25000,
   });

@@ -119,6 +119,7 @@ def main():
             sampling="One performance of a sign, 24 nearest frames over time",
             sha256=digest, similarity=[1.0] + [gates["similarity"]] * (len(labels) - 1),
             confidence=gates["confidence"], streamSimilarity=gates["stream"],
+            phrase=gates["phrase"],
             decisionVersion="fewshot-v2", review=gates["review"])
         if name == "model":
             contract["normalization"] = "Wrist-relative shape, clip-centred path in palm units, in graph"

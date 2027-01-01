@@ -12,7 +12,7 @@ Every inspected SHAROIT PLYUS clip shows its sign **twice**, with a rest at the 
 2. `ai/dictionary_signs.py` cuts dictionary clips into single performances.
 3. `ai/export_fewshot.py` stores up to four reference vectors per word in the ONNX graph. The closest word wins. A constant score stands for other movements.
 
-One sign at a time with hands only is the default. Face and shoulder references did not improve accuracy in the check below and remain optional. After a sign, the closest words are offered as buttons. Movement order is no longer verified, so a reversed sign may be accepted.
+Hands only is the default. One sign at a time is available when continuous translation is off. Face and shoulder references did not improve accuracy in the check below and remain optional. After a sign, the closest words are offered as buttons. Movement order is no longer verified, so a reversed sign may be accepted.
 
 ## Checks
 
@@ -41,6 +41,21 @@ So the shipped app rule is about as accurate as before in this simulation, and t
 
 Each analysis takes about 5 ms per window in single-threaded WASM on the test machine. The weights grew from 2.3 to 4.7 MB.
 
+### Signing without pauses
+
+Continuous translation is on by default. `packages/recognition/phrase.ts` scores seven sign lengths every quarter second and keeps the split of the phrase with the highest total. A word is fixed about 0.6 s after its sign ends, or when the hands leave.
+
+The check uses 35-word lists, references from one dictionary signer and signs by the other. Phrases were assembled from four single performances, either with the natural rest between them or cut and joined by a straight movement. "Extra" counts wrong or surplus words per real one.
+
+| | Previous sequence mode, right / extra | Continuous translation, right / extra |
+| --- | --- | --- |
+| Four signs with a short rest (80 phrases) | 70% / 16% | 71% / 20% |
+| Four signs joined directly (80 phrases) | 66% / 12% | 72% / 13% |
+| One sign (94 clips) | 65% / 11% | 77% / 11% |
+| One sign outside the list, words written per clip | 27% | 37% |
+
+Six phrases of three or four words, joined from dictionary video without pauses, were replayed in the browser and written correctly. Their signers are also the references. The floor was chosen on the same recordings. Assembled phrases are easier than real conversation, where neighbouring signs change each other, and facial grammar is not read at all. **News interpreting has not been tested.**
+
 ### Growing the vocabulary
 
 `uzsl-v6-fewshot` has 35 words. The encoders are the same as in v5, so adding a word only needs its dictionary clip. All 15 new words have one clip, except Metro (three clips) and Narx (two).
@@ -63,7 +78,7 @@ Held back for now: Ota, Oila, Bemor, Dori, Yo‘tal, Mashina, Pul, Bormoq, Bilmo
 
 First use on a live camera showed "other" ranked first and the signed word second. "Other" is a constant score of 0.45, not a learned class. When the strict gate rejects a sign, the app now compares the words with each other and proposes the best one if its mean similarity is at least 0.35 (0.30 before v6) and leads the next word by 0.08. Such a word is marked as uncertain. In the same two-signer simulation (651 signs, 93 outside the list), v4 right proposals rose from 69% to 79%, wrong ones from 3% to 5%, and proposals for a word outside the list from 9% to 26%. The last figure is the cost of this change, and since every proposal now enters the draft at once, such words must be removed by hand. These limits were also chosen on those recordings.
 
-**No measured webcam trial, fluent signer review or independent UzSL signer has been tested.** Consecutive-sign mode gives more false words than the default. Eshitmoq and Tinglamoq are the closest pair and are easily confused.
+**No measured webcam trial, fluent signer review or independent UzSL signer has been tested.** Eshitmoq and Tinglamoq are the closest pair and are easily confused.
 
 ## Reproduce
 

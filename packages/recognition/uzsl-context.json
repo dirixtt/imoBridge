@@ -115,5 +115,6 @@
   "manualOnly": true,
   "maxBatch": 16,
   "batchAxis": 0,
-  "streamSimilarity": 0.5
+  "streamSimilarity": 0.5,
+  "phrase": { "floor": 0.5, "margin": 0.08 }
 }
