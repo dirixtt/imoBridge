@@ -350,6 +350,7 @@ async function start() {
     gestures: Boolean(recognizer),
     parallelPose: Boolean(helper),
     videoFrame: !personal && !recognizer && typeof VideoFrame === "function",
+    resizeVideoFrame: dictionary && typeof createImageBitmap === "function",
   });
 }
 onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
@@ -359,8 +360,28 @@ onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
     return;
   }
   let pending: Promise<Pose | null> | undefined;
+  const source = data.frame;
   try {
     const started = performance.now();
+    // A wide 480p stream can exceed the graph's 640-pixel input limit.
+    // Resize the verified snapshot once for both hand and pose tracking.
+    if (typeof VideoFrame === "function" && source instanceof VideoFrame) {
+      const { displayWidth, displayHeight } = source;
+      const ratio = 640 / Math.max(displayWidth, displayHeight);
+      if (ratio < 1) {
+        const width = Math.max(1, Math.round(displayWidth * ratio));
+        const height = Math.max(1, Math.round(displayHeight * ratio));
+        data.frame = await createImageBitmap(source, {
+          resizeWidth: width,
+          resizeHeight: height,
+          resizeQuality: "low",
+        });
+        source.close();
+        // Some implementations accept the options but ignore the size.
+        if (data.frame.width !== width || data.frame.height !== height)
+          throw Error("Unsupported frame resize");
+      }
+    }
     // Do not postpone a body update (including the first one after resume).
     // Its full hand check also establishes the new comparison image.
     const update =
@@ -417,7 +438,7 @@ onmessage = async ({ data }: { data: Input | { type: "forget" } }) => {
     if (pending) await pending;
     // Some engines expose WebCodecs but cannot upload a VideoFrame to WebGL.
     // Skip this capture and ask the sender for bitmaps on subsequent frames.
-    if (typeof VideoFrame === "function" && data.frame instanceof VideoFrame)
+    if (typeof VideoFrame === "function" && source instanceof VideoFrame)
       postMessage({ type: "bitmapRequired", epoch: data.epoch });
     else postMessage({ type: "failure" });
   } finally {

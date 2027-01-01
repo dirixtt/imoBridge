@@ -135,3 +135,7 @@ Compared with ded6ae8, a camera delivering a confirmed low rate can request a fa
 ## 2027-01-01 · Recover fresh frames when preview notifications slow down
 
 Compared with 2eac6f8, the default mode averaged 0.95 → 9.7 analyses/s on a generated 480p stream delivering nearly 24 FPS with one preview notification per second. Chromium CPU rose from 53.5% to 136% of one logical core. Across both UzSL modes, gaps over 550 ms fell from 35 to zero. With a separate 2 FPS source lacking preview callbacks, skipping repeated frames cut CPU from 114.5% to 37%. See [the measurements and controls](camera-performance.md). No changes to models, vocabulary or data collection. Measure hand computation and end-of-sign latency on low-power hardware next.
+
+## 2027-01-01 · Recover wide video on slow preview callbacks
+
+UzSL can now check source timestamps before resizing widescreen frames when preview notifications lag. The normal preview path is unchanged. Compared with c747398, two ten-second trials per mode with moving generated palms at 854×480 and about one callback/s averaged 0.95 → 5.35 analyses/s by default and 1.00 → 5.89 with hands only. Gaps over 550 ms fell from 35 to zero. Default browser CPU rose from 61% to 145% of one logical core. [Paired checks and limitations](camera-performance.md) include an unchanged miss at an abrupt cut and CPU-related stalls. No model or vocabulary changes. The 10–15 FPS target and phone checks remain open. Next, reduce hand computation without missing the arrival of a second hand and check sign sequences on unseen signers.

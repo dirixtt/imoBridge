@@ -65,6 +65,7 @@ type Reply =
       type: "ready";
       gestures: boolean;
       videoFrame?: boolean;
+      resizeVideoFrame?: boolean;
       idleProbe?: boolean;
     }
   | { type: "unchanged"; epoch: number }
@@ -100,6 +101,7 @@ export function trackVideo(
     busy = false,
     idleProbe = false,
     direct = false,
+    resizeVideoFrame = false,
     disposed = false;
   let animation = 0,
     latest = 0,
@@ -115,19 +117,26 @@ export function trackVideo(
   let lastDelivered = -1;
   let polled = false;
   let independent = false;
+  // During an update a cached worker may only accept native frames at
+  // tracking resolution. Keep page-side resizing until it opts in.
+  function canPoll() {
+    return (
+      direct &&
+      (resizeVideoFrame || Math.max(video.videoWidth, video.videoHeight) <= 640)
+    );
+  }
   // A browser may deliver fresh camera frames much faster than it reports
   // preview callbacks. Only probe on that discrepancy and only when we can
   // verify the actual image timestamp. No polling on a healthy preview.
   function syncPolling(input: number | null, display: number | null) {
     if (
       ready &&
-      direct &&
+      canPoll() &&
       input !== null &&
       input >= 8 &&
       display !== null &&
       display < 8 &&
-      display * 2 < input &&
-      Math.max(video.videoWidth, video.videoHeight) <= 640
+      display * 2 < input
     ) {
       poll ??= setInterval(() => void pump(), 70);
     } else if (poll !== undefined) {
@@ -321,8 +330,7 @@ export function trackVideo(
       return;
     if (
       probe &&
-      (!direct ||
-        Math.max(video.videoWidth, video.videoHeight) > 640 ||
+      (!canPoll() ||
         video.getVideoPlaybackQuality().totalVideoFrames === lastDelivered)
     )
       return;
@@ -344,9 +352,13 @@ export function trackVideo(
         1,
         640 / Math.max(video.videoWidth, video.videoHeight),
       );
-      // WebCodecs can transfer the current video image without building an
-      // intermediate bitmap on the UI thread. Keep the original resize path.
-      if (direct && ratio === 1) {
+      // Keep the normal resize path on a healthy preview. During recovery
+      // check the source timestamp before resizing. Check one subsequent
+      // callback too, in case it describes the last polled frame.
+      if (
+        direct &&
+        (ratio === 1 || (resizeVideoFrame && (poll !== undefined || polled)))
+      ) {
         try {
           const frame = new VideoFrame(video);
           if (
@@ -358,6 +370,13 @@ export function trackVideo(
             // A delayed callback can describe the very image we just sent.
             // Close duplicates before changing the capture clock or FPS.
             const timestamp = frame.timestamp;
+            if (probe && ratio < 1 && lastFrameTime === undefined) {
+              // The previous page-resized bitmap had no timestamp. Establish
+              // a baseline before accepting the first supplemental capture.
+              lastFrameTime = timestamp;
+              frame.close();
+              return;
+            }
             if (
               (probe &&
                 (!Number.isFinite(timestamp) ||
@@ -390,6 +409,7 @@ export function trackVideo(
       busy = true;
       lastCapture = now;
       polled = false;
+      lastFrameTime = undefined;
       if (pageCamera) {
         const result = pageCamera.analyze(video, ratio, now, id);
         captureMs = Math.max(0, performance.now() - now - result.computeMs);
@@ -447,6 +467,7 @@ export function trackVideo(
         mode !== "personal" &&
         data.videoFrame === true &&
         typeof VideoFrame === "function";
+      resizeVideoFrame = data.resizeVideoFrame === true;
       ready = true;
       // Do not count model download time against the first analysis window.
       if (running) startMeter();

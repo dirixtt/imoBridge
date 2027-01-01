@@ -15,6 +15,41 @@ Build the static demo with `npm run build:hosted` and serve `apps/hosted/out` on
 
 Each run warms up the tracking worker, then measures 12 seconds. The worker interval includes messaging. The dispatch gap runs from one reply until the next frame is sent, including frame preparation and any intentional rate limiting. Chromium CPU sums process time deltas across the window. 100% means one logical core. After stopping video, the benchmark measures ten three-pass ONNX worker round trips including motion verification on blank synthetic tensors following two warmups. This excludes segmentation, waiting for neutral and text display.
 
+## 2027-01-01 • Widescreen video and slow preview callbacks
+
+The previous recovery handled a 640×480 feed. A camera delivering 854×480 still triggered the older resize path, even though both are 480p video. On that path the page sent an ImageBitmap with no source timestamp. For safety the scheduler could not check for fresh frames between preview notifications. At one notification per second, analysis stayed at about 1 FPS.
+
+With a healthy preview, the page still resizes wide images as before. When preview callbacks lag behind delivery and the worker confirms resize support, UzSL checks the source timestamp and transfers the current VideoFrame. The first extra check after an untimestamped bitmap establishes a reference. Only a newer capture can start supplemental analysis. The worker reduces the longer edge to 640 pixels, preserving aspect ratio and the old interpolation setting. It shares the resized image between the hand and pose graphs. Normal 640×480 captures require no resize. Only one capture can be outstanding. An older worker or an unsupported orientation keeps the previous page-side path. A rejected or incorrectly sized resize discards that capture, releases its resources and switches to the page-side path. The earlier slow-callback limitation can still affect these fallback paths. No new camera request or upload is required.
+
+**Reproduction.** Use the loopback setup above with Chromium 156 on two logical CPUs, the same benchmark script for both builds and two moving drawn palms. The wide fixture adds side margins to keep the palms' pixel dimensions unchanged. A benchmark-only timestamp probe at bitmap creation measures repeated frames on the earlier path. It adds some work to that measurement.
+
+```sh
+WIDE_FIXTURE=1 PREVIEW_FIXTURE=slow PALM_FIXTURE=2 MOVE_PALM=1 ROLLING=1 CONTEXT=1 BENCH_MS=10000 npm run bench:vision
+WIDE_FIXTURE=1 node tests/video-frame-parity.mjs
+```
+
+Repeat with `CONTEXT=0` for hands only. Omit `PREVIEW_FIXTURE` for normal callbacks. For the narrow control use `CONTEXT=1 PREVIEW_FIXTURE=slow` without `WIDE_FIXTURE`. Compare c747398 with this update. Each condition uses two ten-second windows per build in fresh browsers with the order of scenes reversed on the second pass. Baseline measurements preceded the final update. The table shows mean rates and CPU across browser processes (100% per logical core), followed by total capture intervals longer than 550 ms. A single number means the measurements agreed.
+
+| Callbacks and mode | Delivered FPS | Preview FPS | Analyses/s | CPU % | Long gaps |
+|---|---:|---:|---:|---:|---:|
+| Wide, slow, default | 23.55 → 23.49 | 0.9 | 0.95 → 5.35 | 61 → 145 | 17 → 0 |
+| Wide, slow, hands | 22.45 → 23.51 | 0.9 | 1 → 5.89 | 88.5 → 140 | 18 → 0 |
+| Wide, normal, default | 23.19 → 23.3 | 22.69 → 23.2 | 5.90 → 7.2 | 156 → 148.5 | 0 |
+| Wide, normal, hands | 23.25 → 22.95 | 23.1 → 22.75 | 5.7 → 6.9 | 147 → 141.5 | 0 |
+| 640×480, slow, default | 23.75 → 23.60 | 0.9 | 7.35 → 6.75 | 153.5 | 0 |
+
+**Interpretation.** With slow notifications on wide video, the default mode's median wait from a tracking reply to the next dispatch fell from 863.55 to 0.10 ms. The two modes together had 35 → 0 long gaps. Extra tracking work raised CPU usage. In hands-only mode the live classifier processed 0 → 58 requests. The updated mean of the per-run median / p95 was 8.05 / 17.15 ms for classification and 149.9 / 195.0 ms for hand computation. The wide context runs made no live requests because the generated input has no real face. Both palms were detected on 271/271 baseline and 507/507 updated wide captures. Neither build repeated a timestamp.
+
+In the final wide build, all 225 captures measured under slow notifications went through the new path. All 282 measured at normal preview rates used the original page resize. Variation in the normal controls and in the 640×480 case cautions against attributing their changes to the update. The 10–15 FPS goal remains open.
+
+**Quality and costs.** For a paired comparison, `WIDE_FIXTURE=1 node tests/video-frame-parity.mjs` alternates the two capture paths in one browser while holding the source still between snapshots. Over 30 synthetic frames, both paths returned identical hand counts, sides and 861 corresponding x/y locations with zero pixel error. Both missed one hand on frame 15 at a hard cut from one large palm to two smaller ones. Median / p95 capture-to-reply time across the last 26 captures was 135.4 / 190.7 ms for page resizing and 124.6 / 183.9 ms for worker resizing. The same coordinate comparison at 640×480 also had zero error.
+
+The second-hand entry test (`CONTEXT=1` with `tests/entry-benchmark.mjs`) ran with context on the baseline and updated workers alternating over identical 640×480 bitmaps. Both had 60/60 correct counts for fully visible or absent second hands and zero misses on sustained pairs. Paired median / p95 hand time was 124.4 / 209.2 → 122.1 / 186.6 ms. These small differences do not establish a general speedup.
+
+**Rejected trial.** Moving every wide resize to the worker gave mixed results at normal preview rates. Default analysis averaged 5.90 → 4.60 FPS, hands only 5.70 → 7.00 FPS. That unconditional policy was dropped. In one separate control at 640×480 where resizing never ran, tracking fell to 1.19 FPS. Median hand time was 657.7 ms, pose 553.3 ms and dispatch just 0.2 ms. Repeating that same build gave 5.8 FPS and median hand time of 150.6 ms. Host variability limits comparisons across processes. Slow preview notifications and a busy CPU are distinct reasons for a similar displayed rate.
+
+These are generated images with no actual signer or call. Timings measure local CPU work and worker round trips. Neither real end-of-sign latency nor word accuracy on unseen people was measured. Moving the classifier off-device would leave hand detection on the device.
+
 ## 2027-01-01 • Fresh frames during slow preview notifications
 
 On some browsers a video clock can advance for several animation ticks while the underlying frame timestamp stays fixed. Conversely, a healthy camera stream can produce many new frames between two preview notifications. These two cases need different decisions.

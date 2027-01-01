@@ -26,7 +26,7 @@ const one = palm("Left", 0.3),
   edge = palm("Right", 1.02),
   two = palm("Right", 0.78);
 
-async function setup() {
+async function setup(apis = {}) {
   let now = 0;
   const replies = [],
     calls = [];
@@ -48,6 +48,7 @@ async function setup() {
     },
   };
   const scope = {
+    ...apis,
     self: { name: "uzsl" },
     OffscreenCanvas: class {
       getContext() {
@@ -64,7 +65,15 @@ async function setup() {
   };
   runInNewContext(script, scope);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(replies.shift()?.type, "ready");
+  const ready = replies.shift();
+  assert.equal(ready?.type, "ready");
+  async function deliver(frame, time, epoch) {
+    await scope.onmessage({ data: { time, epoch, frame } });
+    assert.equal(replies.length, 1);
+    const reply = replies.shift();
+    assert.equal(reply.epoch, epoch);
+    return reply;
+  }
   async function capture(
     time,
     hands,
@@ -78,20 +87,73 @@ async function setup() {
       attempts: 0,
       close: () => closed++,
     };
-    await scope.onmessage({ data: { time, epoch, frame } });
+    const reply = await deliver(frame, time, epoch);
     assert.equal(closed, 1);
-    assert.equal(replies.length, 1);
-    const reply = replies.shift();
     assert.equal(reply.type, "result");
-    assert.equal(reply.epoch, epoch);
     return reply;
   }
   return {
+    ready,
+    deliver,
     capture,
     calls,
     forget: () => scope.onmessage({ data: { type: "forget" } }),
   };
 }
+
+test("worker resizes wide and portrait captures once and falls back on unsupported resizing", async () => {
+  class Frame {
+    closed = 0;
+    constructor(width, height) {
+      this.displayWidth = width;
+      this.displayHeight = height;
+    }
+    close() {
+      this.closed++;
+    }
+  }
+  const sizes = [];
+  let closed = 0;
+  const { ready, deliver, calls } = await setup({
+    VideoFrame: Frame,
+    async createImageBitmap(source, opts) {
+      const { resizeWidth: width, resizeHeight: height } = opts;
+      sizes.push([width, height, opts.resizeQuality]);
+      if (source.displayWidth === 960) throw Error("No resize");
+      return {
+        width: source.displayWidth === 1280 ? 1280 : width,
+        height,
+        steps: [[one, two]],
+        id: sizes.length,
+        duration: 20,
+        attempts: 0,
+        close: () => closed++,
+      };
+    },
+  });
+  assert.equal(ready.resizeVideoFrame, true);
+  for (const [time, width, height, type] of [
+    [100, 854, 480, "result"],
+    [200, 720, 1280, "result"],
+    [300, 960, 720, "bitmapRequired"],
+    [400, 1280, 720, "bitmapRequired"],
+  ]) {
+    const frame = new Frame(width, height);
+    assert.equal((await deliver(frame, time, 3)).type, type);
+    assert.equal(frame.closed, 1);
+  }
+  assert.deepEqual(sizes, [
+    [640, 360, "low"],
+    [360, 640, "low"],
+    [640, 480, "low"],
+    [640, 360, "low"],
+  ]);
+  assert.equal(closed, 3);
+  assert.deepEqual(calls, [
+    [1, 100],
+    [2, 200],
+  ]);
+});
 
 test("a clipped new hand can reappear on the same frame with only one observation", async () => {
   const { capture, calls } = await setup();

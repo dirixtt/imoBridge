@@ -9,6 +9,7 @@ import { palm } from "./palm-fixture.mjs";
 import { slowCameraFile } from "./rate-fixture.mjs";
 import { previewFixture } from "./preview-fixture.mjs";
 const callbackMode = process.env.PREVIEW_FIXTURE;
+const wide = process.env.WIDE_FIXTURE === "1";
 const lowRate = process.env.LOW_RATE === "1";
 const contextual = process.env.CONTEXT === "1";
 const dictionary = process.env.DICTIONARY === "1";
@@ -25,6 +26,8 @@ if (lowRate && usePalm)
   throw Error("LOW_RATE provides its own synthetic camera");
 if (callbackMode && (!["slow", "missing"].includes(callbackMode) || !pair))
   throw Error("PREVIEW_FIXTURE=slow or missing requires PALM_FIXTURE=2");
+if (wide && (!pair || !moving))
+  throw Error("WIDE_FIXTURE requires PALM_FIXTURE=2 MOVE_PALM=1");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
   args: [
@@ -56,6 +59,21 @@ try {
       ),
     );
   await page.addInitScript(() => {
+    // ImageBitmap drops the camera clock. For the resize path only, record
+    // the timestamp when the browser takes the snapshot. No images are kept.
+    const clocks = new WeakMap();
+    const bitmap = window.createImageBitmap.bind(window);
+    window.createImageBitmap = async (image, ...args) => {
+      let time;
+      if (image instanceof HTMLVideoElement) {
+        const frame = new VideoFrame(image);
+        time = frame.timestamp;
+        frame.close();
+      } else if (image instanceof VideoFrame) time = image.timestamp;
+      const result = await bitmap(image, ...args);
+      if (time !== undefined) clocks.set(result, time);
+      return result;
+    };
     window.times = [];
     window.jobs = [];
     window.skipped = 0;
@@ -104,7 +122,7 @@ try {
               direct =
                 typeof VideoFrame === "function" &&
                 data.frame instanceof VideoFrame;
-              sourceTime = data.frame.timestamp;
+              sourceTime = data.frame.timestamp ?? clocks.get(data.frame);
               width = data.frame.displayWidth ?? data.frame.width;
             }
             send(data, ...rest);
@@ -164,7 +182,7 @@ try {
   if (usePalm) {
     await page.addScriptTag({ content: palm.toString() });
     await page.evaluate(
-      ({ pair, moving, idle, sparse }) => {
+      ({ pair, moving, idle, sparse, wide }) => {
         navigator.mediaDevices.getUserMedia = async () => {
           const canvas = document.createElement("canvas");
           window.palm(canvas, 0.9);
@@ -182,13 +200,21 @@ try {
               context.scale(-1, 1);
             }
           }
-          const stream = canvas.captureStream(sparse ? 0 : 24);
           const ctx = canvas.getContext("2d");
           ctx.resetTransform();
           const original = document.createElement("canvas");
           original.width = canvas.width;
           original.height = canvas.height;
           original.getContext("2d").drawImage(canvas, 0, 0);
+          // Preserve palm size and add side margins for widescreen 480p.
+          const left = wide ? 107 : 0;
+          if (wide) {
+            canvas.width = 854;
+            ctx.fillStyle = "#475462";
+            ctx.fillRect(0, 0, canvas.width, 480);
+            ctx.drawImage(original, left, 0);
+          }
+          const stream = canvas.captureStream(sparse ? 0 : 24);
           if (idle) {
             ctx.fillStyle = "#475462";
             ctx.fillRect(0, 0, 640, 480);
@@ -202,10 +228,10 @@ try {
             () => {
               if (moving) {
                 ctx.fillStyle = "#475462";
-                ctx.fillRect(0, 0, 640, 480);
+                ctx.fillRect(0, 0, canvas.width, 480);
                 ctx.drawImage(
                   original,
-                  0,
+                  left,
                   Math.round(36 * Math.sin((window.generated * Math.PI) / 12)),
                 );
               } else ctx.fillRect(0, 0, 1, 1);
@@ -217,7 +243,7 @@ try {
           return stream;
         };
       },
-      { pair, moving, idle, sparse: callbackMode === "missing" },
+      { pair, moving, idle, sparse: callbackMode === "missing", wide },
     );
   }
   await recognition(page, { context: contextual, rolling });
@@ -444,6 +470,8 @@ try {
       receivedFps: rate(stats.received),
       previewFps: callbackMode === "missing" ? null : rate(stats.preview),
       callbackMode,
+      timestampedFrames: rows.filter((r) => Number.isFinite(r.sourceTime))
+        .length,
       repeatedFrames: rows.filter(
         (r, i) =>
           i &&

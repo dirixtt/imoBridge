@@ -269,19 +269,44 @@ test("a synthetic 1 FPS camera recovers on the same video track at 480p", async 
   );
 });
 
-test("slow synthetic preview callbacks recover fresh analysis without changing the camera or the preview counter", async ({
+test("slow synthetic preview callbacks recover fresh analysis without changing the camera or the preview counter", ({
   page,
-}) => {
+}) => checkSlowPreview(page, false));
+
+test("slow synthetic preview callbacks support widescreen 480p without replaying a resized frame", ({
+  page,
+}) => checkSlowPreview(page, true));
+
+async function checkSlowPreview(page, wide) {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.evaluate(previewFixture, "slow");
-  await page.evaluate(() => {
+  await page.evaluate((wide) => {
     // Do not change the camera cadence. Only the notifications are throttled.
-    window.probes = { attempts: 0, frames: 0, duplicates: 0 };
+    window.probes = {
+      attempts: 0,
+      frames: 0,
+      duplicates: 0,
+      wideFrames: 0,
+      resized: 0,
+    };
     const get = navigator.mediaDevices.getUserMedia.bind(
       navigator.mediaDevices,
     );
     navigator.mediaDevices.getUserMedia = async (options) => {
-      const stream = await get(options);
+      let stream;
+      if (wide) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 854;
+        canvas.height = 480;
+        const ctx = canvas.getContext("2d");
+        stream = canvas.captureStream(24);
+        let n = 0;
+        const paint = setInterval(() => {
+          if (!stream.active) return clearInterval(paint);
+          ctx.fillStyle = n++ % 2 ? "#475462" : "#8293a4";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }, 42);
+      } else stream = await get(options);
       const track = stream.getVideoTracks()[0];
       const apply = track.applyConstraints.bind(track);
       track.applyConstraints = (options) => {
@@ -299,7 +324,12 @@ test("slow synthetic preview callbacks recover fresh analysis without changing t
         this.postMessage = (data, transfer) => {
           if (data.frame) {
             const time = data.frame.timestamp;
-            if (time === last) window.probes.duplicates++;
+            if (data.frame.displayWidth === 854 && Number.isFinite(time))
+              window.probes.wideFrames++;
+            if (data.frame.width === 640 && data.frame.height === 360)
+              window.probes.resized++;
+            if (Number.isFinite(time) && time === last)
+              window.probes.duplicates++;
             last = time;
             window.probes.frames++;
           }
@@ -307,7 +337,7 @@ test("slow synthetic preview callbacks recover fresh analysis without changing t
         };
       }
     };
-  });
+  }, wide);
   await page.locator(".intro button").click();
   await page.locator(".fps").click({ timeout: 60000 });
   const rates = page.locator(".camera-rates");
@@ -321,6 +351,7 @@ test("slow synthetic preview callbacks recover fresh analysis without changing t
   );
   await page.locator(".live-controls .primary").click();
   const paused = await page.evaluate(() => window.probes.frames);
+  const resized = await page.evaluate(() => window.probes.resized);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.probes.frames)).toBe(paused);
   await page.evaluate(() => {
@@ -329,9 +360,12 @@ test("slow synthetic preview callbacks recover fresh analysis without changing t
   await page.locator(".live-controls .primary").click();
   await expect(rates).toContainText(/Ko‘rish (?:1[0-9]|2[0-9]) FPS/);
   await expect(rates).not.toContainText("Tahlil yangi kadrlarni");
-  expect(await page.evaluate(() => window.probes)).toMatchObject({
-    attempts: 0,
-    duplicates: 0,
-  });
+  const probes = await page.evaluate(() => window.probes);
+  expect(probes).toMatchObject({ attempts: 0, duplicates: 0 });
+  if (wide) {
+    expect(probes.wideFrames).toBeGreaterThan(1);
+    expect(probes.resized).toBeGreaterThan(resized);
+    expect(probes.resized + probes.wideFrames).toBe(probes.frames);
+  }
   await page.locator(".live-controls .secondary").click();
-});
+}

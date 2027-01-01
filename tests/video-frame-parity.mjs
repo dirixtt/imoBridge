@@ -13,10 +13,10 @@ try {
   const page = await browser.newPage();
   await page.goto(url.href);
   await page.addScriptTag({ content: palm.toString() });
-  const stats = await page.evaluate(async () => {
+  const stats = await page.evaluate(async (wide) => {
     const canvas = document.createElement("canvas"),
       source = document.createElement("canvas");
-    canvas.width = 640;
+    canvas.width = wide ? 854 : 640;
     canvas.height = 480;
     const ctx = canvas.getContext("2d");
     const video = document.createElement("video");
@@ -32,7 +32,12 @@ try {
         const timer = setTimeout(() => reject(Error("Worker timeout")), 60000);
         worker.onmessage = ({ data }) => {
           clearTimeout(timer);
-          if (data.type === "ready" && !data.gestures) resolve();
+          if (
+            data.type === "ready" &&
+            !data.gestures &&
+            (!wide || data.resizeVideoFrame)
+          )
+            resolve();
           else if (data.type === "result")
             resolve(data.hands.sort((a, b) => a.points[0].x - b.points[0].x));
           else reject(Error("Unexpected fallback or worker failure"));
@@ -49,10 +54,13 @@ try {
         distance = 0,
         maxPx = 0;
       const misses = [];
+      const latency = [[], []];
       for (let i = 0; i < 30; i++) {
         const count = i < 3 ? 0 : i < 15 ? 1 : 2;
+        ctx.resetTransform();
         ctx.fillStyle = "#475462";
-        ctx.fillRect(0, 0, 640, 480);
+        ctx.fillRect(0, 0, canvas.width, 480);
+        ctx.translate((canvas.width - 640) / 2, 0);
         window.palm(source, 0.88, 0.04 * Math.sin(i / 3));
         if (count === 1) ctx.drawImage(source, 0, 0);
         if (count === 2)
@@ -71,14 +79,32 @@ try {
         track.requestFrame();
         if (!i) await video.play();
         await presented;
-        const frames = [await createImageBitmap(video), new VideoFrame(video)];
+        // Compare the old page-side resize with a worker resizing the
+        // exact same camera frame. Keep both CPU graphs at the same size.
+        const height = Math.round((480 * 640) / canvas.width);
         const hands = [];
-        for (const [j, frame] of frames.entries()) {
+        // Alternate the order on the same still frame so host load affects
+        // both paths. Time capture through reply, excluding the cold graph.
+        for (const j of i % 2 ? [1, 0] : [0, 1]) {
+          const start = performance.now();
+          const frame = j
+            ? new VideoFrame(video)
+            : await createImageBitmap(
+                video,
+                wide
+                  ? {
+                      resizeWidth: 640,
+                      resizeHeight: height,
+                      resizeQuality: "low",
+                    }
+                  : {},
+              );
           const result = wait(workers[j]);
           workers[j].postMessage({ frame, time: 100 + i * 100, epoch: 0 }, [
             frame,
           ]);
-          hands.push(await result);
+          hands[j] = await result;
+          if (i >= 4) latency[j].push(performance.now() - start);
           detected[j] += hands[j].length;
           if (count !== hands[j].length) misses.push([i, j, hands[j].length]);
         }
@@ -92,7 +118,7 @@ try {
           for (let k = 0; k < 21; k++) {
             const p = a[j].points[k],
               q = b[j].points[k];
-            const error = Math.hypot(640 * (p.x - q.x), 480 * (p.y - q.y));
+            const error = Math.hypot(640 * (p.x - q.x), height * (p.y - q.y));
             points++;
             distance += error;
             maxPx = Math.max(maxPx, error);
@@ -107,12 +133,18 @@ try {
         points,
         meanPx: distance / points,
         maxPx,
+        medianP95Ms: latency.map((samples) => {
+          samples.sort((a, b) => a - b);
+          return [0.5, 0.95].map(
+            (p) => +samples[Math.ceil(p * samples.length) - 1].toFixed(1),
+          );
+        }),
       };
     } finally {
       track.stop();
       workers.forEach((w) => w.terminate());
     }
-  });
+  }, process.env.WIDE_FIXTURE === "1");
   console.log(stats);
   assert.equal(stats.mismatches, 0);
   assert.equal(stats.sideChanges, 0);
