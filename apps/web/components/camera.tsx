@@ -202,13 +202,15 @@ export function CameraPanel({
     }));
   }
   return (
-    <section className="panel camera" aria-label={t.start}>
+    <section className="camera" aria-label={t.start}>
       <div className="view">
         <div className="pattern" />
         <div
           style={{
-            width: "min(100cqw, " + ratio * 100 + "cqh)",
-            height: "min(100cqh, " + 100 / ratio + "cqw)",
+            // Let the picture run slightly past the stage instead of leaving
+            // bars. At most 6% is hidden on a side, and tracking sees it all.
+            width: "min(112cqw, " + ratio * 112 + "cqh)",
+            height: "min(112cqh, " + 112 / ratio + "cqw)",
           }}
           className={
             "feed " +
@@ -301,11 +303,17 @@ export function CameraPanel({
                 )}
               </p>
             )}
-            <div className="flex gap-3 justify-center">
+            <div className="camera-buttons">
               {active && (
-                <button className="primary" onClick={togglePause}>
+                <button
+                  className="primary"
+                  title={state === "live" ? t.pause : t.resume}
+                  onClick={togglePause}
+                >
                   {state === "live" ? <Pause size={17} /> : <Play size={17} />}
-                  {state === "live" ? t.pause : t.resume}
+                  <span className="sr-only">
+                    {state === "live" ? t.pause : t.resume}
+                  </span>
                 </button>
               )}
               <button

@@ -451,7 +451,11 @@ export function Uzsl({
             </div>
           </div>
           {active && current?.word && (
-            <button className="caption-button uz-remove" onClick={takeBack}>
+            <button
+              className="caption-button uz-remove"
+              aria-label={t.uzRemove}
+              onClick={takeBack}
+            >
               <Undo2 size={17} aria-hidden="true" />
               {t.uzRemove}
             </button>
@@ -468,45 +472,47 @@ export function Uzsl({
             {contract.labels.length - 1} {t.uzWords}
           </button>
         </div>
-        {active && current && current.options.length > 0 && (
-          <div className="uz-review uz-manual">
-            <span>{current.word ? t.uzReplace : t.uzChoose}</span>
-            {current.options.map((word) => (
-              <button
-                key={word}
-                className="test"
-                lang="uz"
-                onClick={() => choose(word)}
-              >
-                {word}
+        <div className="uz-actions">
+          {active && current && current.options.length > 0 && (
+            <div className="uz-review uz-manual">
+              <span>{current.word ? t.uzReplace : t.uzChoose}</span>
+              {current.options.map((word) => (
+                <button
+                  key={word}
+                  className="test"
+                  lang="uz"
+                  onClick={() => choose(word)}
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
+          )}
+          {active && !continuous && phase === "collecting" && (
+            <div className="uz-review">
+              <button className="test" onClick={() => finish.current?.()}>
+                {t.uzFinish}
               </button>
-            ))}
-          </div>
-        )}
-        {active && !continuous && phase === "collecting" && (
-          <div className="uz-review">
-            <button className="test" onClick={() => finish.current?.()}>
-              {t.uzFinish}
-            </button>
-          </div>
-        )}
-        {active && continuous && latest?.word && phase !== "failure" && (
-          <div className="uz-review">
-            <button
-              className="test stream-repeat"
-              onClick={() => restart.current?.()}
-            >
-              {t.streamRepeat}
-            </button>
-          </div>
-        )}
-        {active && (phase === "interrupted" || phase === "release") && (
-          <div className="uz-review">
-            <button className="test" onClick={() => interrupt.current?.()}>
-              {t.uzReset}
-            </button>
-          </div>
-        )}
+            </div>
+          )}
+          {active && continuous && latest?.word && phase !== "failure" && (
+            <div className="uz-review">
+              <button
+                className="test stream-repeat"
+                onClick={() => restart.current?.()}
+              >
+                {t.streamRepeat}
+              </button>
+            </div>
+          )}
+          {active && (phase === "interrupted" || phase === "release") && (
+            <div className="uz-review">
+              <button className="test" onClick={() => interrupt.current?.()}>
+                {t.uzReset}
+              </button>
+            </div>
+          )}
+        </div>
         {active && phase === "failure" && (
           <div className="uz-review">
             <button className="test" onClick={() => attempt((n) => n + 1)}>

@@ -151,3 +151,7 @@ A first live trial ranked “other” above the signed word. The app now [propos
 ## 2027-01-01 · Insert words at once and speak on the hosted demo
 
 The recognized word is shown as a large caption under the video and enters the draft without confirmation in every UzSL mode. One tap replaces or removes it. The hosted demo gained a speech endpoint that stays off until Azure credentials are set. It was built with the Vercel CLI and checked against a mocked Azure reply, not the real service.
+
+## 2027-01-01 · One-screen app with glass panels
+
+The page no longer scrolls. The camera fills the stage, and the message, tabs and recognized word float over it as translucent panels. A computer shows the message beside the picture, and dialogs rise as sheets on a phone. Light and dark themes follow the system. A web manifest and icons allow adding the app to the home screen. Blurring did not lower the analysis rate in one alternating headless check (8.1 with, 7.4 FPS without, within noise). No physical iPhone was tested.

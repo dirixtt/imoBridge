@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import {
   AudioLines,
   ChevronDown,
-  CircleHelp,
+  Phone,
   Download,
   Volume2,
   VolumeX,
@@ -187,14 +187,18 @@ export function CallCheck({
   return (
     <>
       <button
+        className="call-open"
+        aria-label={t.how}
+        title={t.how}
+        aria-haspopup="dialog"
         disabled={micActive || audio.busy}
         onClick={() => {
           setOpen(true);
           dialog.current?.showModal();
         }}
       >
-        <CircleHelp size={17} />
-        {t.how}
+        <Phone size={22} />
+        <span>{t.callTab}</span>
       </button>
       <dialog
         className="call-check"

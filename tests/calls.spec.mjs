@@ -5,7 +5,7 @@ test("a local tone never marks any destination verified automatically", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.locator("footer button").click();
+  await page.locator(".call-open").click();
   const call = page.locator(".call-check");
   await expect(call).toBeVisible();
   const play = call.locator(".primary");

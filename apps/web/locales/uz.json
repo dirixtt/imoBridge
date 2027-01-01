@@ -227,5 +227,6 @@
     "inference": "Aniqlash to‘xtadi. Qayta urining."
   },
   "uzRemove": "Olib tashlash",
-  "uzReplace": "Boshqa so‘zmi? Almashtirish uchun bosing"
+  "uzReplace": "Boshqa so‘zmi? Almashtirish uchun bosing",
+  "callTab": "Qo‘ng‘iroq"
 }

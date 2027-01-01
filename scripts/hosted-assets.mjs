@@ -9,6 +9,8 @@ const { sha256 } = JSON.parse(
 );
 const assets = [
   "vision/pose-59929e1d.task",
+  "manifest.webmanifest",
+  ...[180, 192, 512].map((size) => "icon-" + size + ".png"),
   "uzsl-worker.js",
   "uzsl/" + sha256 + ".onnx",
   "uzsl/ort.wasm.min.js",

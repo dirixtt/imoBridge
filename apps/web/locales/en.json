@@ -227,5 +227,6 @@
     "inference": "Recognition stopped. Please retry."
   },
   "uzRemove": "Remove",
-  "uzReplace": "Wrong word? Tap to replace it"
+  "uzReplace": "Wrong word? Tap to replace it",
+  "callTab": "Call"
 }
