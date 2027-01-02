@@ -30,6 +30,7 @@ import { Dictation, useDictation } from "./dictation";
 import { Dictionary } from "./dictionary";
 import { CameraSettings, defaults } from "./settings";
 import { CameraPanel } from "./camera";
+import { Mark } from "./logo";
 import { Sentence, SentenceConsent, useSentence } from "./sentence";
 
 export function Translator({ speech: configured }: { speech: boolean }) {
@@ -111,21 +112,7 @@ export function Translator({ speech: configured }: { speech: boolean }) {
     <div className="app">
       <header>
         <div className="brand">
-          <svg
-            width="40"
-            height="40"
-            viewBox="0 0 44 44"
-            fill="none"
-            aria-hidden="true"
-          >
-            <rect width="44" height="44" rx="13" fill="#2864f6" />
-            <path
-              d="M10 24v-4m6 9V15m6 19V10m6 18V16m6 9v-6"
-              stroke="white"
-              strokeWidth="3.6"
-              strokeLinecap="round"
-            />
-          </svg>
+          <Mark />
           imo<span>Bridge</span>
         </div>
         <nav>

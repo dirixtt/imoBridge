@@ -8,6 +8,8 @@
   --ink: #000;
   --sub: #5d5d63;
   --blue: #0062cc;
+  --brand: #0060c8;
+  --brand-ink: #031138;
   --tint: #0071eb;
   --red: #d70015;
   --hair: #3c3c432e;
@@ -25,6 +27,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    --brand: #4da3ff;
+    --brand-ink: #fff;
     --ink: #fff;
     --sub: #aeaeb5;
     --blue: #4da3ff;
@@ -113,14 +117,16 @@ header {
   font-size: 21px;
   font-weight: 800;
   letter-spacing: -0.7px;
+  color: var(--brand-ink);
 }
-.brand span {
-  color: var(--blue);
+.brand span,
+.brand svg {
+  color: var(--brand);
 }
 .brand svg {
-  width: 32px;
+  width: 42px;
   height: 32px;
-  margin-right: 9px;
+  margin-right: 10px;
 }
 header nav {
   grid-area: nav;
@@ -1379,10 +1385,15 @@ option {
     letter-spacing: -0.3px;
     pointer-events: none;
   }
-  .brand span {
+  .brand span,
+  .brand svg {
     color: inherit;
   }
-  .brand svg,
+  .brand svg {
+    width: 29px;
+    height: 22px;
+    margin-right: 8px;
+  }
   header .mute,
   .app:has(.live-controls) .brand {
     display: none;
