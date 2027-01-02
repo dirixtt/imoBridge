@@ -1709,3 +1709,188 @@ option {
     appearance: auto;
   }
 }
+
+/* Recording page */
+.record-page {
+  height: 100dvh;
+  background: var(--base);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: max(12px, env(safe-area-inset-top)) max(20px, calc(50vw - 260px))
+    max(20px, env(safe-area-inset-bottom));
+  font-size: 16px;
+  line-height: 1.45;
+}
+.record-page > * {
+  flex: none;
+}
+.record-top {
+  display: flex;
+  justify-content: end;
+}
+.record-page h1 {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  line-height: 1.15;
+}
+.record-page > p {
+  color: var(--sub);
+}
+.record-page [role="alert"] {
+  color: var(--red);
+}
+.record-card {
+  border-radius: 24px;
+  background: var(--group);
+}
+.record-card > * {
+  margin: 0 18px;
+  padding: 13px 0;
+}
+.record-card > * + * {
+  border-top: 1px solid var(--hair);
+}
+.record-card div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.record-card dd {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.record-agree {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  min-height: 48px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.record-agree input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--tint);
+}
+.record-actions {
+  display: grid;
+  gap: 10px;
+}
+.record-actions .secondary,
+.record-actions .test {
+  min-height: 50px;
+  border-radius: 25px;
+  font-size: 16px;
+}
+.record-actions .record-erase {
+  background: none;
+  color: var(--red);
+}
+.record-stage {
+  --state: #ffffff59;
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+}
+.record-stage[data-status="go"],
+.record-stage[data-status="kept"] {
+  --state: #34c759;
+}
+.record-stage[data-status="signing"] {
+  --state: #ff453a;
+}
+/* A wide edge can be read from a few steps away. */
+.record-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 6px solid var(--state);
+  pointer-events: none;
+  transition: border-color 0.15s;
+}
+.record-bar,
+.record-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.record-bar {
+  padding: max(16px, env(safe-area-inset-top)) 18px 0;
+  font-weight: 700;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px #000;
+}
+.record-bar button,
+.record-tools button {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #1c1c1eb8;
+}
+.record-prompt {
+  display: grid;
+  gap: 10px;
+  padding: 56px 18px max(20px, env(safe-area-inset-bottom));
+  text-align: center;
+  background: linear-gradient(transparent, #000c 45%);
+}
+.record-prompt strong {
+  font-size: clamp(40px, 11vw, 76px);
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.record-prompt p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.record-prompt .test {
+  background: #ffffff2e;
+  color: #fff;
+}
+.record-tools {
+  width: 100%;
+  max-width: 480px;
+  justify-self: center;
+}
+.record-tools a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: #1c1c1eb8;
+  font-weight: 650;
+}
+@media (max-height: 520px) {
+  .record-prompt {
+    gap: 4px;
+    padding-top: 24px;
+  }
+  .record-prompt strong {
+    font-size: 40px;
+  }
+  .record-prompt p {
+    min-height: 0;
+  }
+}

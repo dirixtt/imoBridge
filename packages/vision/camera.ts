@@ -31,6 +31,17 @@ export function cameraError(name: string): CameraState {
       return "lost";
   }
 }
+export function openCamera() {
+  return navigator.mediaDevices.getUserMedia({
+    video: {
+      width: { ideal: 640 },
+      height: { ideal: 480 },
+      frameRate: { ideal: 24 },
+      facingMode: "user",
+    },
+    audio: false,
+  });
+}
 export function release(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => {
     track.onended = null;

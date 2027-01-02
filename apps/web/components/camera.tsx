@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   cameraError,
+  openCamera,
   release,
   trackVideo,
   type CameraState,
@@ -162,15 +163,7 @@ export function CameraPanel({
     const id = ++attempt.current;
     setState("opening");
     try {
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          frameRate: { ideal: 24 },
-          facingMode: "user",
-        },
-        audio: false,
-      });
+      const media = await openCamera();
       if (id !== attempt.current) {
         release(media);
         return;

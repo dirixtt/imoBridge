@@ -157,7 +157,12 @@ export function resolveTitle(
   return { suggestion: title };
 }
 
-function handDistance(a: Float32Array, i: number, b: Float32Array, j: number) {
+export function handDistance(
+  a: Float32Array,
+  i: number,
+  b: Float32Array,
+  j: number,
+) {
   let sum = 0;
   for (let k = 0; k < 42; k += 2) {
     sum += Math.hypot(

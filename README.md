@@ -112,7 +112,7 @@ Browser tests start their own production server on port 3100 after build. Run wi
 - [UzSLR input compatibility and model availability](docs/uzslr.md)
 - [AI admission checklist](ai/README.md) · [proposed pilot](docs/pilot.md)
 
-Keep credentials, participant material, extracted landmarks, recordings, consent records and unapproved models out of Git. No research collection is enabled in the app.
+Keep credentials, participant material, extracted landmarks, recordings, consent records and unapproved models out of Git. The app itself collects nothing. The separate [/record page](docs/recording.md) stores hand points on the helper’s own device after consent, and only the helper can send them.
 
 ## Vercel test site
 

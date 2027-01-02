@@ -175,3 +175,7 @@ Signs no longer need a pause between them. Assembled phrases by another dictiona
 ## 2027-01-01 · 90 words
 
 The vocabulary grew from 35 to 90 words by adding only signs unlike the ones already listed. On another signer, right words stay within 2 points, while surplus words rise from about 5% to 10 to 15%. Fine-tuning on the whole dictionary gave no gain. See [results](uzsl-fewshot.md#ninety-words).
+
+## 2027-01-02 · Recording page
+
+Added `/record`, where a helper shows each of the 90 words once without touching the phone. Only hand points are stored, on the helper’s device, and only the helper can send the file. `ai/signers.py` checks the files and tests the model on each new person. See [recording](recording.md). Checked with dictionary video in headless Chromium, not with a real helper or on an iPhone.

@@ -4,6 +4,7 @@
   "installCommand": "npm ci --ignore-scripts",
   "buildCommand": "npm run build:hosted",
   "outputDirectory": "apps/hosted/out",
+  "cleanUrls": true,
   "headers": [
     {
       "source": "/vision/hands-1c454b1f.task",

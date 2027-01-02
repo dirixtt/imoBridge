@@ -74,6 +74,20 @@ def halve(path):
     onnx.save(model, path)
 
 
+def references(encoder, records, labels):
+    """Mean vectors of every dictionary recording, by word."""
+    tracks = Path(os.environ["PRIVATE_TRACKS"])
+    found = {label: [] for label in labels}
+    with torch.no_grad():
+        for i, record in enumerate(records):
+            if record["role"] != "target":
+                continue
+            with np.load(tracks / f"{i}.npz", allow_pickle=False) as data:
+                groups = views(data["hands"], data["anchors"])
+            found[record["title"]] += [F.normalize(encoder(torch.from_numpy(g)).mean(0), dim=0) for g in groups]
+    return found
+
+
 def main():
     encoder = Pair().eval()
     policy = json.loads((PACKAGE / "uzsl-model.json").read_text())
@@ -84,15 +98,8 @@ def main():
         if record["role"] == "target" and record["title"] not in labels:
             labels.append(record["title"])
             paths.append(record["path"])
-    tracks = Path(os.environ["PRIVATE_TRACKS"])
-    found = {label: [] for label in labels[1:]}
+    found = references(encoder, records, labels[1:])
     with torch.no_grad():
-        for i, record in enumerate(records):
-            if record["role"] != "target":
-                continue
-            with np.load(tracks / f"{i}.npz", allow_pickle=False) as data:
-                groups = views(data["hands"], data["anchors"])
-            found[record["title"]] += [F.normalize(encoder(torch.from_numpy(g)).mean(0), dim=0) for g in groups]
         most = max(map(len, found.values()))
         # Repeat a word's own views to fill the fixed shape.
         centers = torch.stack([torch.stack([v[k % len(v)] for k in range(most)]) for v in found.values()])
