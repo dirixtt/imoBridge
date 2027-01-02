@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   SlidersHorizontal,
+  Sparkles,
   Copy,
   Ellipsis,
   Check,
@@ -29,6 +30,7 @@ import { Dictation, useDictation } from "./dictation";
 import { Dictionary } from "./dictionary";
 import { CameraSettings, defaults } from "./settings";
 import { CameraPanel } from "./camera";
+import { Sentence, SentenceConsent, useSentence } from "./sentence";
 
 export function Translator({ speech: configured }: { speech: boolean }) {
   const [speech, allowSpeech] = useState(configured);
@@ -104,6 +106,7 @@ export function Translator({ speech: configured }: { speech: boolean }) {
   function edit(value: string) {
     setHistory((h) => [...h.slice(-99), value]);
   }
+  const sentence = useSentence(message, edit);
   return (
     <div className="app">
       <header>
@@ -230,7 +233,10 @@ export function Translator({ speech: configured }: { speech: boolean }) {
           change={change}
           t={t}
           message={message}
-          edit={edit}
+          edit={(value) => {
+            edit(value);
+            if (options.uzsl) sentence.mark(value);
+          }}
         />
         <section className="editor">
           <div className="row">
@@ -275,6 +281,7 @@ export function Translator({ speech: configured }: { speech: boolean }) {
               disabled={muted || busy}
             />
           </div>
+          <Sentence t={t} sentence={sentence} />
           <div className="flex gap-3">
             {!speech && (
               <button
@@ -346,6 +353,23 @@ export function Translator({ speech: configured }: { speech: boolean }) {
           </button>
         </div>
         <CameraSettings t={t} options={options} change={change} />
+        {sentence.available && (
+          <section className="sentence-settings">
+            <div className="switches">
+              <label>
+                <Sparkles size={19} aria-hidden="true" />
+                {t.senAuto}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={sentence.auto}
+                  onChange={(event) => sentence.permit(event.target.checked)}
+                />
+              </label>
+            </div>
+            <p className="notice">{t.senNote}</p>
+          </section>
+        )}
         <section className="devices" aria-labelledby="output-title">
           <div className="row">
             <h3 id="output-title">{t.output}</h3>
@@ -461,6 +485,7 @@ export function Translator({ speech: configured }: { speech: boolean }) {
           ))}
         </ol>
       </dialog>
+      <SentenceConsent t={t} sentence={sentence} />
       <dialog ref={confirmation} aria-labelledby="speech">
         <h2 id="speech">{t.speak}</h2>
         <p>{t.authorize}</p>

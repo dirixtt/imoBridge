@@ -736,6 +736,55 @@ input::placeholder {
   font-size: 13px;
 }
 
+/* Whole sentences offered for the recognized words. */
+.sentence {
+  flex: none;
+  display: grid;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.sentence .test {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.sentence p,
+.sentence-head {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.sentence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sentence-option {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: 18px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.sentence-option:enabled:hover {
+  background: var(--fill-strong);
+}
+.sentence-settings {
+  margin-top: 12px;
+}
+.record-tools span {
+  padding: 0 12px;
+}
+
 /* Sheets: rise from the bottom edge on a phone, float on a larger screen. */
 dialog {
   width: 100%;
@@ -1650,8 +1699,12 @@ option {
     padding: 0;
   }
   .transcript,
+  .sentence,
   .editor > .feedback {
     grid-column: 1 / -1;
+  }
+  .sentence {
+    margin: 8px 0 0;
   }
   .gesture-panel {
     color: white;
@@ -1834,6 +1887,7 @@ option {
 }
 .record-bar button,
 .record-tools button {
+  flex: none;
   width: 48px;
   height: 48px;
   border-radius: 50%;

@@ -40,9 +40,18 @@ export function getProvider(): SpeechProvider | null {
     },
   };
 }
-export function speechHandler(provider: () => SpeechProvider | null) {
+// Shared by every endpoint that passes one short text to an outside service.
+export function textHandler<Provider>(
+  provider: () => Provider | null,
+  respond: (
+    provider: Provider,
+    text: string,
+    signal: AbortSignal,
+  ) => Promise<Response>,
+  perMinute: number,
+) {
   // A process-wide cap also covers changing IPs. On a serverless host every
-  // instance has its own, so a hard limit must come from the Azure tier.
+  // instance has its own, so a hard limit must come from the service account.
   let windowStart = 0,
     requests = 0;
   return async function handle(req: Request) {
@@ -60,13 +69,13 @@ export function speechHandler(provider: () => SpeechProvider | null) {
       return empty(403);
     if (req.headers.get("content-type")?.split(";")[0] !== "application/json")
       return empty(415);
-    const speech = provider();
-    if (!speech) return empty(503);
+    const service = provider();
+    if (!service) return empty(503);
     if (Date.now() - windowStart >= 60000) {
       windowStart = Date.now();
       requests = 0;
     }
-    if (++requests > 15) return empty(429);
+    if (++requests > perMinute) return empty(429);
     const reader = req.body?.getReader();
     if (!reader) return empty(400);
     let text: string;
@@ -96,19 +105,29 @@ export function speechHandler(provider: () => SpeechProvider | null) {
       return empty(400);
     }
     try {
-      const clip = await speech.synthesize(text, req.signal);
-      return new Response(clip, {
-        headers: { "Cache-Control": "no-store", "Content-Type": "audio/mpeg" },
-      });
+      const result = await respond(service, text, req.signal);
+      result.headers.set("Cache-Control", "no-store");
+      return result;
     } catch {
       return empty(502);
     }
   };
 }
 
+export function speechHandler(provider: () => SpeechProvider | null) {
+  return textHandler(
+    provider,
+    async (speech, text, signal) =>
+      new Response(await speech.synthesize(text, signal), {
+        headers: { "Content-Type": "audio/mpeg" },
+      }),
+    15,
+  );
+}
+
 // A static page cannot read the server settings, so it asks once on load.
-// Only whether speech is set up is public, never the key or region.
-export function speechStatus(provider: () => SpeechProvider | null) {
+// Only whether a service is set up is public, never its key or settings.
+export function serviceStatus(provider: () => unknown) {
   return () =>
     Response.json(
       { ready: !!provider() },

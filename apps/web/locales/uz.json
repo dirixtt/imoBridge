@@ -231,7 +231,7 @@
   "more": "Menyu",
   "technical": "Texnik ko‘rsatkichlar",
   "recTitle": "Ishoralarni yozib olish",
-  "recLead": "Modelga ishoralarni turli odamlar ko‘rsatishi kerak. Har bir so‘zni bir marta ko‘rsating. {n} so‘z uchun taxminan 10 daqiqa ketadi, istalgan payt to‘xtash mumkin.",
+  "recLead": "Modelga ishoralarni turli odamlar ko‘rsatishi kerak. Har bir so‘zni bir marta ko‘rsating. {n} so‘z uchun taxminan 15 daqiqa ketadi, istalgan payt to‘xtash mumkin.",
   "recSavedOnly": "Faqat qo‘l nuqtalari yoziladi. Video, yuz va ovoz saqlanmaydi.",
   "recStays": "Yozuv shu qurilmada turadi. Uni faqat o‘zingiz yuborasiz.",
   "recUse": "Yuborgan yozuvingiz imoBridge modelini o‘rgatish va tekshirish uchun ishlatiladi. Yozuvning o‘zi e’lon qilinmaydi, tayyor model esa ochiq bo‘ladi.",
@@ -261,5 +261,17 @@
   "recErase": "Yozuvni shu qurilmadan o‘chirish",
   "recEraseSure": "O‘chirilsinmi? Qaytarib bo‘lmaydi",
   "recUnsaved": "Brauzer yozuvni saqlay olmadi. Faylni yubormaguningizcha sahifani yopmang.",
-  "recFrame": "Telefonni qimirlamaydigan joyga qo‘ying va belgacha ko‘rinadigan qilib turing."
+  "recFrame": "Telefonni qimirlamaydigan joyga qo‘ying va belgacha ko‘rinadigan qilib turing.",
+  "senMake": "Gap tuzish",
+  "senBusy": "Gap tuzilmoqda…",
+  "senPick": "To‘g‘ri gapni tanlang",
+  "senNone": "Bu so‘zlardan gap tuzib bo‘lmadi. Yana bir-ikki so‘z qo‘shing.",
+  "senError": "Gap tuzilmadi. So‘zlar matnda qoldi.",
+  "senAsk": "So‘zlardan gap tuzish",
+  "senNote": "Matndagi so‘zlar Anthropic kompaniyasining sun’iy intellekt xizmatiga yuboriladi. Video va qo‘l harakatlari yuborilmaydi.",
+  "senCheck": "Sun’iy intellekt ma’noni noto‘g‘ri tushunishi mumkin. Gapni o‘qib chiqing va faqat to‘g‘risini tanlang.",
+  "senAuto": "Pauzadan keyin gap taklif qilish",
+  "senAgree": "Ruxsat berish",
+  "recOwn": "Lug‘atda yo‘q. O‘zingiz odatda ko‘rsatgandek ko‘rsating",
+  "senBack": "So‘zlarni qaytarish"
 }

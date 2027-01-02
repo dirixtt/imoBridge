@@ -3,6 +3,7 @@
 Put the files in private/signers. They hold hand points only. Each person is
 tested against the dictionary alone, then with everybody else's recordings
 added as examples. A person's own recordings never count as their examples.
+Words missing from the dictionary can only be tested with other people added.
 """
 import base64
 import json
@@ -68,24 +69,34 @@ def main():
     if not people:
         sys.exit("No recordings in private/signers")
     labels = json.loads((PACKAGE / "uzsl-model.json").read_text())["labels"][1:]
+    fresh = json.loads((PACKAGE / "new-words.json").read_text(encoding="utf8"))
     encoder = Pair().eval()
     base = references(encoder, json.loads(INVENTORY.read_text(encoding="utf8")), labels)
     with torch.no_grad():
-        vectors = {code: {w: encoder(torch.from_numpy(views(c))) for w, c in clips.items() if w in base}
+        vectors = {code: {w: encoder(torch.from_numpy(views(c))) for w, c in clips.items() if w in base or w in fresh}
                    for code, clips in people.items()}
+    counts = {w: sum(w in v for v in vectors.values()) for w in fresh}
+    print("new words by number of people:", ", ".join(f"{w} {n}" for w, n in counts.items()))
     for code, mine in vectors.items():
         others = [v for other, v in vectors.items() if other != code]
         for name, extra in (("dictionary only", []), ("with other people", others)):
             if name != "dictionary only" and not others:
                 continue
-            centers = [torch.cat([torch.stack(base[w])] + [v[w] for v in extra if w in v]) for w in labels]
+            names = labels + [w for w in fresh if any(w in v for v in extra)]
+            centers = [torch.cat(([torch.stack(base[w])] if w in base else []) + [v[w] for v in extra if w in v])
+                       for w in names]
             ranks, wrong = [], []
             for w, z in mine.items():
+                if w not in names:
+                    continue
                 score = torch.stack([(z[0] @ c.T).max() for c in centers])
                 order = score.argsort(descending=True).tolist()
-                ranks.append(order.index(labels.index(w)))
+                ranks.append(order.index(names.index(w)))
                 if ranks[-1]:
-                    wrong.append(f"{w} as {labels[order[0]]}")
+                    wrong.append(f"{w} as {names[order[0]]}")
+            if not ranks:
+                print(f"{code} {name}: no words to test")
+                continue
             ranks = np.array(ranks)
             print(f"{code} {name}: {len(ranks)} signs, first {np.mean(ranks == 0):.0%}, "
                   f"in top three {np.mean(ranks < 3):.0%}")

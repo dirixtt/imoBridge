@@ -1,3 +1,7 @@
-import { getProvider, speechHandler, speechStatus } from "@bridge/audio/server";
-export const GET = speechStatus(getProvider);
+import {
+  getProvider,
+  speechHandler,
+  serviceStatus,
+} from "@bridge/audio/server";
+export const GET = serviceStatus(getProvider);
 export const POST = speechHandler(getProvider);

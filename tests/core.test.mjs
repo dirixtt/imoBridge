@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Player, testTone, canRoute } from "../packages/audio/playback.ts";
 import {
   speechHandler,
-  speechStatus,
+  serviceStatus,
   getProvider,
 } from "../packages/audio/server.ts";
 import { noModel } from "../packages/recognition/index.ts";
@@ -206,9 +206,9 @@ test("synthetic Azure transport escapes SSML, keeps secrets server-side", async 
 });
 
 test("the public speech status reveals only whether it is configured", async () => {
-  const off = await speechStatus(() => null)();
+  const off = await serviceStatus(() => null)();
   assert.deepEqual(await off.json(), { ready: false });
-  const on = speechStatus(() => ({ synthesize: () => new Blob() }))();
+  const on = serviceStatus(() => ({ synthesize: () => new Blob() }))();
   assert.deepEqual(await on.json(), { ready: true });
   assert.equal(on.headers.get("cache-control"), "no-store");
 });

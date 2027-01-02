@@ -38,11 +38,24 @@ import {
   type Recording,
 } from "@bridge/recognition/capture";
 import policy from "@bridge/recognition/uzsl-model.json";
+import newWords from "@bridge/recognition/new-words.json";
 import { languages, translations, type Language } from "@/locales";
 
-const words = policy.labels
+const known = policy.labels
   .slice(1)
   .map((title, i) => ({ title, path: policy.paths[i + 1]! }));
+// Pronouns, questions and other words that sentences need. The dictionary has
+// no example of them, so they have no path and the model cannot read them yet.
+const fresh = newWords.map((title) => ({ title, path: "" }));
+const words = [...fresh, ...known];
+// Take turns, so that even a short recording holds words of both kinds.
+function ordered(seed: string) {
+  const queue = shuffled(known, seed);
+  return [
+    ...shuffled(fresh, seed).flatMap((word) => [word, queue.shift()!]),
+    ...queue,
+  ];
+}
 
 // The recording lives in this browser until the person sends or deletes it.
 // `done` keeps the order, so the previous word can be taken back.
@@ -98,10 +111,7 @@ export function Recorder() {
   const [erasing, erase] = useState(false);
   const attempt = useRef(0);
   const [stream, setStream] = useState<MediaStream | null>(null);
-  const order = useMemo(
-    () => shuffled(words, session?.id ?? ""),
-    [session?.id],
-  );
+  const order = useMemo(() => ordered(session?.id ?? ""), [session?.id]);
   const done = session?.done ?? [];
   const next = order.find(({ title }) => !done.includes(title));
   const count = Object.keys(session?.clips ?? {}).length;
@@ -540,7 +550,8 @@ function Session({
           >
             <Undo2 size={20} />
           </button>
-          {word && !kept && (
+          {word && !kept && !word.path && <span>{t.recOwn}</span>}
+          {word && !kept && word.path && (
             <a
               href={"https://imo-ishora.uz/dictionary/" + word.path}
               target="_blank"

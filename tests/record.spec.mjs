@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import policy from "../packages/recognition/uzsl-model.json" with { type: "json" };
+import newWords from "../packages/recognition/new-words.json" with { type: "json" };
 
 // Synthetic tracker replies. Checks the cue, storage and the exported file.
 async function injectTracker(page) {
@@ -65,7 +66,7 @@ test("a helper agrees, signs hands-free and sends one file without video", async
   await expect(word).not.toHaveText(first);
   const second = await word.textContent();
   await sign(page);
-  await expect(page.locator(".record-bar span")).toHaveText("2 / 90");
+  await expect(page.locator(".record-bar span")).toHaveText("2 / 122");
 
   // The previous word can be recorded again, and a word can be skipped.
   await expect(stage(page, "rest")).toBeVisible();
@@ -81,9 +82,9 @@ test("a helper agrees, signs hands-free and sends one file without video", async
   await page.reload();
   await expect(page.locator(".record-agree")).toHaveCount(0);
   await begin.click();
-  await expect(page.locator(".record-bar span")).toHaveText("2 / 90");
+  await expect(page.locator(".record-bar span")).toHaveText("2 / 122");
   await page.locator(".record-bar button").first().click();
-  await expect(page.locator(".record-card dd").first()).toHaveText("1 / 90");
+  await expect(page.locator(".record-card dd").first()).toHaveText("1 / 122");
 
   await page.evaluate(() => (navigator.canShare = undefined));
   const saving = page.waitForEvent("download");
@@ -101,7 +102,10 @@ test("a helper agrees, signs hands-free and sends one file without video", async
   expect(file.consent.version).toBe(1);
   expect(Object.keys(file.clips)).toEqual([first]);
   const clip = file.clips[first];
-  expect(policy.paths[policy.labels.indexOf(first)]).toBe(clip.path);
+  // Words the dictionary lacks take turns with the known ones.
+  expect(newWords).toContain(first);
+  expect(clip.path).toBe("");
+  expect(policy.labels).toContain(second);
   expect(Buffer.from(clip.hands, "base64").length).toBe(
     clip.times.length * 172,
   );
@@ -140,5 +144,5 @@ test("hiding the page pauses the recording and drops the partial sign", async ({
   await expect(stage(page, "waiting")).toBeVisible();
   await page.locator(".record-bar button").last().click();
   await expect(stage(page, "go")).toBeVisible();
-  await expect(page.locator(".record-bar span")).toHaveText("0 / 90");
+  await expect(page.locator(".record-bar span")).toHaveText("0 / 122");
 });

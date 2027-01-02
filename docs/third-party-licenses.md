@@ -18,7 +18,7 @@ See [dictionary usage notes](sharoit-plyus.md). Before expansion, clarify media 
 
 - [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google, Apache-2.0 library. Keep license and relevant notices with any distributed build. [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) float16 task v1 is fetched separately for local use from Google's model host. It detects landmarks only. Do not infer redistribution or training rights from the library license. Review the applicable model terms before redistribution. No third-party model included in source.
 - Next.js, React and Tailwind CSS use MIT terms. Lucide uses ISC with MIT-derived Feather icons. Manrope via Fontsource uses SIL OFL 1.1. Preserve package licenses and font notices. See package-lock.json for resolved dependencies.
-- [VB-CABLE](https://vb-audio.com/Cable/) is an optional user-installed product subject to VB-Audio terms. [Azure Speech](https://azure.microsoft.com/products/ai-services/ai-speech) is optional and subject to the account's service terms, data processing and charges. No driver or voice model bundled. Use only your own or authorized local recordings.
+- [VB-CABLE](https://vb-audio.com/Cable/) is an optional user-installed product subject to VB-Audio terms. [Azure Speech](https://azure.microsoft.com/products/ai-services/ai-speech) is optional and subject to the account's service terms, data processing and charges. The optional [Anthropic API](https://www.anthropic.com/) has its own terms, retention rules and charges. No driver or voice model bundled. Use only your own or authorized local recordings.
 
 ## Local dictation dependencies
 

@@ -231,7 +231,7 @@
   "more": "Menu",
   "technical": "Technical details",
   "recTitle": "Record signs",
-  "recLead": "The model needs to see signs from different people. Show each word once. {n} words take about 10 minutes, and you can stop at any time.",
+  "recLead": "The model needs to see signs from different people. Show each word once. {n} words take about 15 minutes, and you can stop at any time.",
   "recSavedOnly": "Only hand points are recorded. Video, face and sound are never saved.",
   "recStays": "The recording stays on this device. Only you can send it.",
   "recUse": "A recording you send is used to train and test the imoBridge model. The recording itself is not published, but the finished model is public.",
@@ -261,5 +261,17 @@
   "recErase": "Delete the recording from this device",
   "recEraseSure": "Delete it? This cannot be undone",
   "recUnsaved": "The browser cannot keep the recording. Do not close this page before sending the file.",
-  "recFrame": "Put the phone somewhere steady and stand so you are visible down to the waist."
+  "recFrame": "Put the phone somewhere steady and stand so you are visible down to the waist.",
+  "senMake": "Make a sentence",
+  "senBusy": "Making a sentence…",
+  "senPick": "Choose the correct sentence",
+  "senNone": "These words did not form a sentence. Add one or two more.",
+  "senError": "The sentence could not be made. Your words are still in the text.",
+  "senAsk": "Sentence from words",
+  "senNote": "The words in the text are sent to the AI service of Anthropic. Video and hand movement are not sent.",
+  "senCheck": "AI can misread the meaning. Read the sentence and choose it only if it is right.",
+  "senAuto": "Suggest a sentence after a pause",
+  "senAgree": "Allow",
+  "recOwn": "Not in the dictionary. Sign it the way you usually do",
+  "senBack": "Bring back the words"
 }

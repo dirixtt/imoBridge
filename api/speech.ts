@@ -2,8 +2,8 @@
 import {
   getProvider,
   speechHandler,
-  speechStatus,
+  serviceStatus,
 } from "../packages/audio/server.js";
 
-export const GET = speechStatus(getProvider);
+export const GET = serviceStatus(getProvider);
 export const POST = speechHandler(getProvider);

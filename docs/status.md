@@ -179,3 +179,9 @@ The vocabulary grew from 35 to 90 words by adding only signs unlike the ones alr
 ## 2027-01-02 · Recording page
 
 Added `/record`, where a helper shows each of the 90 words once without touching the phone. Only hand points are stored, on the helper’s device, and only the helper can send the file. `ai/signers.py` checks the files and tests the model on each new person. See [recording](recording.md). Checked with dictionary video in headless Chromium, not with a real helper or on an iPhone.
+
+## 2027-01-02 · Offer sentences and collect linking words
+
+Recognized words can now become a sentence. After a pause the app offers one or two readings, and the person chooses. The step uses the Anthropic API through a server endpoint that stays off until a key and a model are set. Consent is asked first. It was checked with synthetic replies only, so neither sentence quality nor delay is known. See [sentences](sentences.md).
+
+The recording page now also asks for 32 words the dictionary lacks, such as "I", "where" and "no". The comparison script handles them once two people have recorded the same word. It was run on two synthetic files made from dictionary tracks, not on real helpers.
