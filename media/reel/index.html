@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="uz">
+  <meta charset="utf-8" />
+  <title>imoBridge reel</title>
+  <link rel="stylesheet" href="reel.css" />
+  <canvas id="back" width="1080" height="1920"></canvas>
+  <div id="wall"></div>
+  <div id="count"><b>0</b><span>ta ishora</span></div>
+  <div id="phone">
+    <div class="screen">
+      <canvas id="feed" width="804" height="1440"></canvas>
+      <div class="top">
+        <i class="round"
+          ><svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18" /></svg
+        ></i>
+        <b class="name">imoBridge</b>
+        <i class="controls"
+          ><svg viewBox="0 0 24 24">
+            <path d="M8 5v14M16 5v14" stroke-width="3" /></svg
+          ><em></em
+        ></i>
+        <i class="round"
+          ><svg viewBox="0 0 24 24">
+            <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4" /></svg
+        ></i>
+      </div>
+      <div class="idle">
+        <div class="start">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 7.5A1.5 1.5 0 0 1 4.500 6h9A1.500 1.500 0 0 1 15 7.500v9a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 3 16.500zM15 10.500l6-3.500v10l-6-3.500"
+            /></svg
+          >Kamerani yoqish
+        </div>
+      </div>
+      <div class="caption"><strong></strong><small></small></div>
+      <div class="editor">
+        <p class="hint">Xabaringizni shu yerga yozing…</p>
+        <p class="words">
+          <span>Salomlashish</span> <span>Rahmat</span> <span>Yordam</span>
+        </p>
+        <div class="bar">
+          <i class="mic"
+            ><svg viewBox="0 0 24 24">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
+          ></i>
+          <span>O‘zbekcha</span>
+          <div class="copy">
+            <svg viewBox="0 0 24 24">
+              <g class="a">
+                <rect x="8" y="8" width="12" height="12" rx="2.500" />
+                <path
+                  d="M16 8V5.500A1.500 1.500 0 0 0 14.500 4h-9A1.500 1.500 0 0 0 4 5.500v9A1.500 1.500 0 0 0 5.500 16H8"
+                />
+              </g>
+              <path class="b" d="M5 12.500l4.500 4.500L19 7.500" /></svg
+            ><b></b>
+          </div>
+        </div>
+      </div>
+      <div class="fly"></div>
+      <div class="tap"></div>
+    </div>
+  </div>
+  <canvas id="front" width="1080" height="1920"></canvas>
+
+  <h1 id="t1" data-in="0.1" data-out="3.72" data-step="0.5">
+    <p>Qo‘llar ham</p>
+    <p>gapiradi.</p>
+  </h1>
+  <h1 id="t2" data-in="4" data-out="99" data-step="0.5">
+    <p>Lekin</p>
+    <p>hamma ham</p>
+    <p class="break">tushunmaydi.</p>
+  </h1>
+  <div id="brand">
+    <div class="wordmark">imo<span>Bridge</span></div>
+    <div class="tag"><p>Ishoradan matnga</p></div>
+  </div>
+  <h2 id="t4" data-in="12.5" data-out="21.4" data-step="0.12">
+    <p>Uzluksiz tarjima</p>
+  </h2>
+  <div id="note">Ramziy animatsiya</div>
+  <h1 id="t6" data-in="26.1" data-out="29.2" data-step="0.25">
+    <p>Video</p>
+    <p>qurilmangizdan</p>
+    <p>chiqmaydi.</p>
+  </h1>
+  <div id="lock">
+    <svg viewBox="0 0 24 24">
+      <path class="shackle" d="M7.500 11V7.500a4.500 4.500 0 0 1 9 0V11" />
+      <rect x="4.500" y="11" width="15" height="10" rx="3" />
+    </svg>
+  </div>
+  <div id="end">
+    <div class="wordmark">imo<span>Bridge</span><sup>Beta</sup></div>
+    <h1 data-in="30.5" data-out="99" data-step="0.25">
+      <p>Brauzerda</p>
+      <p>sinab ko‘ring</p>
+    </h1>
+    <div class="url">imobridge.vercel.app</div>
+  </div>
+  <script type="module" src="reel.js"></script>
+</html>
